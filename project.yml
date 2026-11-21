@@ -1,0 +1,40 @@
+name: TapoTune
+options:
+  bundleIdPrefix: app.tapotune
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: 273PF7M2RV
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+  configs:
+    Release:
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+      SWIFT_COMPILATION_MODE: wholemodule
+targets:
+  TapoTune:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Helper/tapo_helper.py
+        buildPhase: resources
+      - path: Helper/requirements.txt
+        buildPhase: resources
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: TapoTune
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.music
+        NSLocalNetworkUsageDescription: "TapoTune comunica con la lampadina Tapo nella tua rete locale."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.tapotune.TapoTune
+        PRODUCT_NAME: TapoTune
+        ENABLE_APP_SANDBOX: NO

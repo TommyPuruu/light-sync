@@ -1,0 +1,422 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		08ACCA44C78D3F98E99D3092 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47ED32338BA6EF348E2585C5 /* AppState.swift */; };
+		1ABB561CBD07B7EEF44B7BC1 /* SpotifyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */; };
+		1DB07D78CD26B59672917AAB /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E3F284DE79702698A7749 /* CalibrationView.swift */; };
+		37FE2BF750AA8FF70F61E284 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430C33A4ADE92D596EAF319C /* SettingsView.swift */; };
+		55E4E58E10D5353023A7D0BD /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E69CB50FC999DED01E43F63 /* Keychain.swift */; };
+		5D22FBEC65B9390A70998ED8 /* TapoBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */; };
+		8553A247FC1B6F9CE1AC5C36 /* ColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D8884998661F8C00EB8AFF /* ColorExtractor.swift */; };
+		A86369D59A40243D05932999 /* SpotifyAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00795F94A133E1257CDE073 /* SpotifyAuth.swift */; };
+		AD5CC311EBE9EF6887152EE4 /* BulbCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5800318FD75D706992FED1AF /* BulbCalibration.swift */; };
+		AEEC921318BC0B506E9CBD06 /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DC723DC936569FA6382BAC /* PopoverView.swift */; };
+		B40E257C4DF4223D54A05BDB /* TapoTuneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB577ACD18B18EF57B91F6C /* TapoTuneApp.swift */; };
+		D6AB99042008ED77AE901744 /* tapo_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = 75B1438FCDE028FAB2376F31 /* tapo_helper.py */; };
+		F83244A3BB11D73B5C6A4A42 /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BF11D441992C0269081DFF /* HelperInstaller.swift */; };
+		FBE849F29813B28946252ED2 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9432207DF9BC87ADA7098D30 /* Snapshot.swift */; };
+		FEB3CFC492AAD911F897D462 /* requirements.txt in Resources */ = {isa = PBXBuildFile; fileRef = D01207812B8A2F55C6A4E24F /* requirements.txt */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		23DC723DC936569FA6382BAC /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
+		29BF11D441992C0269081DFF /* HelperInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperInstaller.swift; sourceTree = "<group>"; };
+		3A7D89F856B0F04C4C97B5CD /* TapoTune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TapoTune.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		430C33A4ADE92D596EAF319C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		47ED32338BA6EF348E2585C5 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		4E69CB50FC999DED01E43F63 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
+		4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapoBridge.swift; sourceTree = "<group>"; };
+		5800318FD75D706992FED1AF /* BulbCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbCalibration.swift; sourceTree = "<group>"; };
+		75B1438FCDE028FAB2376F31 /* tapo_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = tapo_helper.py; sourceTree = "<group>"; };
+		88D8884998661F8C00EB8AFF /* ColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtractor.swift; sourceTree = "<group>"; };
+		8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyClient.swift; sourceTree = "<group>"; };
+		9432207DF9BC87ADA7098D30 /* Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Snapshot.swift; sourceTree = "<group>"; };
+		989E3F284DE79702698A7749 /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationView.swift; sourceTree = "<group>"; };
+		B00795F94A133E1257CDE073 /* SpotifyAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyAuth.swift; sourceTree = "<group>"; };
+		CEB577ACD18B18EF57B91F6C /* TapoTuneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapoTuneApp.swift; sourceTree = "<group>"; };
+		D01207812B8A2F55C6A4E24F /* requirements.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = requirements.txt; sourceTree = "<group>"; };
+		D3607C495E1C8B1D88F5008F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		08DD7D5512E3AFF81DC20B78 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				989E3F284DE79702698A7749 /* CalibrationView.swift */,
+				23DC723DC936569FA6382BAC /* PopoverView.swift */,
+				430C33A4ADE92D596EAF319C /* SettingsView.swift */,
+				9432207DF9BC87ADA7098D30 /* Snapshot.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		1E17621BB619CFC37429AEC4 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				4E69CB50FC999DED01E43F63 /* Keychain.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		52561AED02511307462ED986 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				47ED32338BA6EF348E2585C5 /* AppState.swift */,
+				CEB577ACD18B18EF57B91F6C /* TapoTuneApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		55A2FD35F5A74887692487CD /* Color */ = {
+			isa = PBXGroup;
+			children = (
+				5800318FD75D706992FED1AF /* BulbCalibration.swift */,
+				88D8884998661F8C00EB8AFF /* ColorExtractor.swift */,
+			);
+			path = Color;
+			sourceTree = "<group>";
+		};
+		5E29115BAA62188877165823 /* Tapo */ = {
+			isa = PBXGroup;
+			children = (
+				29BF11D441992C0269081DFF /* HelperInstaller.swift */,
+				4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */,
+			);
+			path = Tapo;
+			sourceTree = "<group>";
+		};
+		6C952AD19FE8F44ED395F1D9 /* Helper */ = {
+			isa = PBXGroup;
+			children = (
+				D01207812B8A2F55C6A4E24F /* requirements.txt */,
+				75B1438FCDE028FAB2376F31 /* tapo_helper.py */,
+			);
+			path = Helper;
+			sourceTree = "<group>";
+		};
+		B8A825C63E6831C4E29879B5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3A7D89F856B0F04C4C97B5CD /* TapoTune.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CDBEEE635A7E36E71CB36C7F /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				D3607C495E1C8B1D88F5008F /* Info.plist */,
+				52561AED02511307462ED986 /* App */,
+				55A2FD35F5A74887692487CD /* Color */,
+				EA4833031A799BA2F7F97AE2 /* Spotify */,
+				1E17621BB619CFC37429AEC4 /* Support */,
+				5E29115BAA62188877165823 /* Tapo */,
+				08DD7D5512E3AFF81DC20B78 /* UI */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		D4BD5B997DEF0A6F6ECD5B9F = {
+			isa = PBXGroup;
+			children = (
+				6C952AD19FE8F44ED395F1D9 /* Helper */,
+				CDBEEE635A7E36E71CB36C7F /* Sources */,
+				B8A825C63E6831C4E29879B5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EA4833031A799BA2F7F97AE2 /* Spotify */ = {
+			isa = PBXGroup;
+			children = (
+				B00795F94A133E1257CDE073 /* SpotifyAuth.swift */,
+				8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */,
+			);
+			path = Spotify;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		77855C70434C813D7965E357 /* TapoTune */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C7F24C1DE01EC6A77CBF768F /* Build configuration list for PBXNativeTarget "TapoTune" */;
+			buildPhases = (
+				FA3FB89E886B26709BB19455 /* Sources */,
+				9E9C8A3462AF3268C3910230 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TapoTune;
+			packageProductDependencies = (
+			);
+			productName = TapoTune;
+			productReference = 3A7D89F856B0F04C4C97B5CD /* TapoTune.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		ED1DB5316FF9A1649A10A23F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					77855C70434C813D7965E357 = {
+						DevelopmentTeam = 273PF7M2RV;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 210C8670D3D6200F903A6D0A /* Build configuration list for PBXProject "TapoTune" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D4BD5B997DEF0A6F6ECD5B9F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B8A825C63E6831C4E29879B5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				77855C70434C813D7965E357 /* TapoTune */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9E9C8A3462AF3268C3910230 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FEB3CFC492AAD911F897D462 /* requirements.txt in Resources */,
+				D6AB99042008ED77AE901744 /* tapo_helper.py in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		FA3FB89E886B26709BB19455 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				08ACCA44C78D3F98E99D3092 /* AppState.swift in Sources */,
+				AD5CC311EBE9EF6887152EE4 /* BulbCalibration.swift in Sources */,
+				1DB07D78CD26B59672917AAB /* CalibrationView.swift in Sources */,
+				8553A247FC1B6F9CE1AC5C36 /* ColorExtractor.swift in Sources */,
+				F83244A3BB11D73B5C6A4A42 /* HelperInstaller.swift in Sources */,
+				55E4E58E10D5353023A7D0BD /* Keychain.swift in Sources */,
+				AEEC921318BC0B506E9CBD06 /* PopoverView.swift in Sources */,
+				37FE2BF750AA8FF70F61E284 /* SettingsView.swift in Sources */,
+				FBE849F29813B28946252ED2 /* Snapshot.swift in Sources */,
+				A86369D59A40243D05932999 /* SpotifyAuth.swift in Sources */,
+				1ABB561CBD07B7EEF44B7BC1 /* SpotifyClient.swift in Sources */,
+				5D22FBEC65B9390A70998ED8 /* TapoBridge.swift in Sources */,
+				B40E257C4DF4223D54A05BDB /* TapoTuneApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0C8C5152D29B466166069BDE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Sources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.tapotune.TapoTune;
+				PRODUCT_NAME = TapoTune;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		0DD7B0B91CC991E53949657B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 273PF7M2RV;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		29329DAF6A19C062822A7AEE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = Sources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.tapotune.TapoTune;
+				PRODUCT_NAME = TapoTune;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		77F449DDE281D8E48D447C3B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 273PF7M2RV;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		210C8670D3D6200F903A6D0A /* Build configuration list for PBXProject "TapoTune" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77F449DDE281D8E48D447C3B /* Debug */,
+				0DD7B0B91CC991E53949657B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C7F24C1DE01EC6A77CBF768F /* Build configuration list for PBXNativeTarget "TapoTune" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				29329DAF6A19C062822A7AEE /* Debug */,
+				0C8C5152D29B466166069BDE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = ED1DB5316FF9A1649A10A23F /* Project object */;
+}

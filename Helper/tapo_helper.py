@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""TapoTune helper: drives a TP-Link Tapo L530 through python-kasa.
+
+Two ways to run it:
+
+  * CLI test (step 1):
+        TAPO_USERNAME=me@example.com python tapo_helper.py test --host 192.168.1.50 \
+            --hue 280 --sat 90 --bri 60
+    The password is read from TAPO_PASSWORD or asked interactively (never echoed).
+
+  * Server mode (used by the macOS app):
+        python tapo_helper.py serve
+    Reads one JSON object per line on stdin, writes one JSON object per line on stdout.
+    The first message must be {"cmd": "config", "host": ..., "username": ..., "password": ...}.
+    Credentials travel only through the pipe: never argv, env or logs.
+
+Power notes: the process sleeps on stdin (no polling, no timers while idle), keeps one
+device session open, coalesces bursts of commands and never sends more than one colour
+change every MIN_INTERVAL seconds.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import getpass
+import json
+import math
+import os
+import sys
+import time
+from typing import Optional
+
+try:
+    from kasa import AuthenticationError, Credentials, Discover, KasaException, Module
+    from kasa.exceptions import UnsupportedDeviceError
+except ImportError:  # pragma: no cover - reported to the app as a clear error
+    print(json.dumps({"event": "fatal", "kind": "missing_dependency",
+                      "message": "python-kasa non installato nel venv"}), flush=True)
+    sys.exit(3)
+
+MIN_INTERVAL = 2.0      # seconds between two colour updates sent to the bulb
+FADE_STEPS = 4          # intermediate steps of the software fade (Tapo ignores transition)
+FADE_STEP_DELAY = 0.25  # seconds between fade steps
+CONNECT_TIMEOUT = 6
+BREATHE_PERIOD = 12.0   # seconds for one full "breathing" cycle
+BREATHE_STEPS = 6       # bulb commands per cycle (one every 2 s: lets Wi-Fi idle)
+BREATHE_DEPTH = 0.55    # brightness dips to 45% of the base value
+CYCLE_HOLD = 12.0       # seconds each palette colour is held in "cycle" mode
+FLASH_TIME = 0.35       # seconds of full brightness when the track changes
+
+
+def log(msg: str) -> None:
+    """Diagnostics go to stderr only, and never contain credentials."""
+    print(f"[tapo_helper] {msg}", file=sys.stderr, flush=True)
+
+
+def clamp(v: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, v))
+
+
+def classify(exc: BaseException) -> str:
+    if isinstance(exc, AuthenticationError):
+        return "auth"
+    if isinstance(exc, UnsupportedDeviceError):
+        return "unsupported"
+    if isinstance(exc, (asyncio.TimeoutError, OSError, ConnectionError)):
+        return "unreachable"
+    name = type(exc).__name__.lower()
+    if "timeout" in name or "connection" in name:
+        return "unreachable"
+    return "device"
+
+
+class Bulb:
+    """One long-lived session to the bulb, re-created once on session errors."""
+
+    def __init__(self, host: str, username: str, password: str) -> None:
+        self.host = host
+        self._creds = Credentials(username, password)
+        self._dev = None
+        self.state: Optional[tuple] = None   # last (h, s, v) or ("white", temp, v) applied
+        self.is_on: Optional[bool] = None
+
+    async def connect(self) -> None:
+        await self.close()
+        dev = await asyncio.wait_for(
+            Discover.discover_single(self.host, credentials=self._creds,
+                                     discovery_timeout=CONNECT_TIMEOUT, timeout=CONNECT_TIMEOUT),
+            timeout=CONNECT_TIMEOUT * 2,
+        )
+        if dev is None:
+            raise ConnectionError("lampadina non trovata")
+        try:
+            await dev.update()
+        except BaseException:
+            try:
+                await dev.disconnect()   # do not leak the HTTP session on failed logins
+            except Exception:  # noqa: BLE001
+                pass
+            raise
+        if Module.Light not in dev.modules:
+            raise KasaException(f"{dev.model} non è una lampadina a colori")
+        self._dev = dev
+        self.is_on = dev.is_on
+        log(f"connected to {dev.model} ({self.host})")
+
+    async def close(self) -> None:
+        if self._dev is not None:
+            try:
+                await self._dev.disconnect()
+            except Exception:  # noqa: BLE001 - closing is best effort
+                pass
+        self._dev = None
+
+    async def _run(self, op):
+        """Run op(dev); on failure reconnect once and retry (expired KLAP session, etc.)."""
+        if self._dev is None:
+            await self.connect()
+        try:
+            return await op(self._dev)
+        except AuthenticationError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log(f"session error ({type(exc).__name__}), reconnecting once")
+            await self.connect()
+            return await op(self._dev)
+
+    async def ensure_on(self) -> None:
+        if self.is_on is not True:
+            await self._run(lambda d: d.turn_on())
+            self.is_on = True
+
+    async def set_hsv(self, h: int, s: int, v: int) -> None:
+        await self.ensure_on()
+        await self._run(lambda d: d.modules[Module.Light].set_hsv(h, s, v))
+        self.state = (h, s, v)
+
+    async def set_white(self, temp: int, v: int) -> None:
+        await self.ensure_on()
+
+        async def op(d):
+            light = d.modules[Module.Light]
+            rng = light.valid_temperature_range
+            t = int(clamp(temp, rng.min, rng.max))
+            await light.set_color_temp(t, brightness=v)
+
+        await self._run(op)
+        self.state = ("white", temp, v)
+
+    async def turn_off(self) -> None:
+        await self._run(lambda d: d.turn_off())
+        self.is_on = False
+
+
+def fade_path(start: Optional[tuple], end: tuple, steps: int):
+    """HSV points from start to end, hue along the shortest arc. Last point == end."""
+    if not start or start[0] == "white" or steps <= 1:
+        return [end]
+    h0, s0, v0 = start
+    h1, s1, v1 = end
+    dh = ((h1 - h0 + 540) % 360) - 180
+    if abs(dh) < 4 and abs(s1 - s0) < 4 and abs(v1 - v0) < 4:
+        return [end]
+    pts = []
+    for i in range(1, steps + 1):
+        t = i / steps
+        pts.append((int(round(h0 + dh * t)) % 360,
+                    int(round(s0 + (s1 - s0) * t)),
+                    int(round(v0 + (v1 - v0) * t))))
+    return pts
+
+
+class Server:
+    def __init__(self) -> None:
+        self.bulb: Optional[Bulb] = None
+        self.target: Optional[dict] = None
+        self.wake = asyncio.Event()
+        self.last_applied = 0.0
+        self.effect_task: Optional[asyncio.Task] = None
+        self.effect_stop = asyncio.Event()
+
+    def emit(self, **payload) -> None:
+        sys.stdout.write(json.dumps(payload) + "\n")
+        sys.stdout.flush()
+
+    async def reader(self) -> None:
+        loop = asyncio.get_running_loop()
+        reader = asyncio.StreamReader()
+        await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+        while True:
+            line = await reader.readline()
+            if not line:  # app closed the pipe -> exit quietly
+                break
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                self.emit(event="error", kind="protocol", message="JSON non valido")
+                continue
+            await self.handle(msg)
+
+    async def handle(self, msg: dict) -> None:
+        cmd = msg.get("cmd")
+        if cmd == "config":
+            if self.bulb:
+                await self.bulb.close()
+            self.bulb = Bulb(str(msg.get("host", "")), str(msg.get("username", "")),
+                             str(msg.get("password", "")))
+            try:
+                await self.bulb.connect()
+                self.emit(event="ready")
+            except Exception as exc:  # noqa: BLE001
+                self.emit(event="error", kind=classify(exc), message=str(exc) or type(exc).__name__)
+        elif cmd in ("hsv", "white", "off"):
+            self.effect_stop.set()     # any running effect ends at its next step
+            self.target = msg          # latest wins: intermediate commands are dropped
+            self.wake.set()
+        elif cmd == "ping":
+            self.emit(event="pong")
+        else:
+            self.emit(event="error", kind="protocol", message=f"comando sconosciuto: {cmd}")
+
+    async def worker(self) -> None:
+        while True:
+            await self.wake.wait()
+            wait = self.last_applied + MIN_INTERVAL - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)      # rate limit; newer targets replace older ones
+            self.wake.clear()
+            msg, self.target = self.target, None
+            if msg is None:
+                continue
+            if self.bulb is None:
+                self.emit(event="error", kind="protocol", message="config mancante")
+                continue
+            await self.stop_effect()           # never two writers on the bulb session
+            try:
+                await self.apply(msg)
+                self.start_effect(msg)
+                self.emit(event="applied", cmd=msg["cmd"])
+            except Exception as exc:  # noqa: BLE001
+                self.emit(event="error", kind=classify(exc), message=str(exc) or type(exc).__name__)
+            self.last_applied = time.monotonic()
+
+    async def apply(self, msg: dict) -> None:
+        cmd = msg["cmd"]
+        if cmd == "off":
+            await self.bulb.turn_off()
+            return
+        v = int(clamp(msg.get("v", 50), 1, 100))
+        if cmd == "white":
+            await self.bulb.set_white(int(msg.get("temp", 2700)), v)
+            return
+        end = (int(msg.get("h", 0)) % 360, int(clamp(msg.get("s", 100), 0, 100)), v)
+        was_on = self.bulb.is_on
+        if msg.get("flash") and was_on:
+            await self.bulb.set_hsv(end[0], end[1], 100)   # short bright pulse on track change
+            await asyncio.sleep(FLASH_TIME)
+        steps = FADE_STEPS if msg.get("fade", True) and was_on else 1
+        await self.fade_to(end, steps, interruptible=True)
+
+    async def fade_to(self, end: tuple, steps: int, interruptible: bool) -> bool:
+        """Software fade (Tapo ignores `transition`). Returns False if interrupted."""
+        for i, (h, s, vv) in enumerate(fade_path(self.bulb.state, end, steps)):
+            if i:
+                if interruptible and self.target is not None:
+                    return False               # a newer colour arrived: stop fading here
+                if self.effect_stop.is_set():
+                    return False
+                await asyncio.sleep(FADE_STEP_DELAY)
+            await self.bulb.set_hsv(h, s, vv)
+        return True
+
+    # -- Optional effects. They run here, next to the bulb, so the Mac app stays asleep. --
+
+    def start_effect(self, msg: dict) -> None:
+        effect = msg.get("effect") or "none"
+        if msg.get("cmd") != "hsv" or effect == "none":
+            return
+        self.effect_stop.clear()
+        self.effect_task = asyncio.create_task(self.run_effect(effect, msg))
+
+    async def stop_effect(self) -> None:
+        if self.effect_task is not None:
+            self.effect_stop.set()
+            try:
+                await self.effect_task
+            except Exception:  # noqa: BLE001
+                pass
+            self.effect_task = None
+
+    async def pause(self, seconds: float) -> bool:
+        """Sleep, waking early if the effect is stopped. True = keep going."""
+        try:
+            await asyncio.wait_for(self.effect_stop.wait(), timeout=seconds)
+            return False
+        except asyncio.TimeoutError:
+            return True
+
+    async def run_effect(self, effect: str, msg: dict) -> None:
+        h, s = int(msg.get("h", 0)) % 360, int(clamp(msg.get("s", 100), 0, 100))
+        v = int(clamp(msg.get("v", 50), 1, 100))
+        try:
+            if effect == "breathe":
+                step = BREATHE_PERIOD / BREATHE_STEPS
+                i = 0
+                while await self.pause(step):
+                    i += 1
+                    phase = (1 - math.cos(2 * math.pi * i / BREATHE_STEPS)) / 2   # 0 -> 1 -> 0
+                    level = max(1, int(round(v * (1 - BREATHE_DEPTH * phase))))
+                    await self.bulb.set_hsv(h, s, level)
+            elif effect == "cycle":
+                palette = [tuple(int(x) for x in c) for c in msg.get("palette") or [] if len(c) == 3]
+                if len(palette) < 2:
+                    return
+                i = 0
+                while await self.pause(CYCLE_HOLD):
+                    i = (i + 1) % len(palette)
+                    if not await self.fade_to(palette[i], FADE_STEPS, interruptible=False):
+                        return
+        except Exception as exc:  # noqa: BLE001
+            self.emit(event="error", kind=classify(exc), message=str(exc) or type(exc).__name__)
+
+    async def run(self) -> None:
+        work = asyncio.create_task(self.worker())
+        try:
+            await self.reader()
+        finally:
+            self.effect_stop.set()
+            work.cancel()
+            if self.bulb:
+                await self.bulb.close()
+
+
+async def cli_test(args) -> int:
+    username = os.environ.get("TAPO_USERNAME") or input("Email account Tapo: ")
+    password = os.environ.get("TAPO_PASSWORD") or getpass.getpass("Password Tapo: ")
+    bulb = Bulb(args.host, username, password)
+    try:
+        await bulb.connect()
+        if args.off:
+            await bulb.turn_off()
+            print("OK: lampadina spenta")
+        elif args.white:
+            await bulb.set_white(2700, args.bri)
+            print(f"OK: bianco caldo 2700K, luminosità {args.bri}")
+        elif args.effect != "none":
+            server = Server()
+            server.bulb = bulb
+            h2 = (args.hue + 120) % 360
+            msg = {"cmd": "hsv", "h": args.hue % 360, "s": args.sat, "v": args.bri, "fade": True,
+                   "effect": args.effect, "flash": True,
+                   "palette": [[args.hue % 360, args.sat, args.bri], [h2, args.sat, args.bri]]}
+            await server.apply(msg)
+            server.start_effect(msg)
+            print(f"OK: effetto {args.effect} per {args.seconds} s (Ctrl+C per fermare)")
+            await asyncio.sleep(args.seconds)
+            await server.stop_effect()
+        else:
+            await bulb.set_hsv(args.hue % 360, args.sat, args.bri)
+            print(f"OK: hue={args.hue} sat={args.sat} bri={args.bri}")
+        return 0
+    except AuthenticationError as exc:
+        if "another TP-Link account" in str(exc):
+            print("ERRORE: questa lampadina appartiene a un altro account Tapo "
+                  "(l'email non corrisponde; la password non è stata inviata)", file=sys.stderr)
+        else:
+            # python-kasa messages carry device error codes, never the password.
+            print(f"ERRORE: credenziali Tapo rifiutate ({exc})", file=sys.stderr)
+        return 2
+    except Exception as exc:  # noqa: BLE001
+        print(f"ERRORE ({classify(exc)}): {exc or type(exc).__name__}", file=sys.stderr)
+        return 1
+    finally:
+        await bulb.close()
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description="TapoTune helper per Tapo L530")
+    sub = p.add_subparsers(dest="mode", required=True)
+    sub.add_parser("serve", help="modalità JSON-lines usata dall'app")
+    t = sub.add_parser("test", help="imposta un colore fisso e termina")
+    t.add_argument("--host", required=True, help="IP della lampadina")
+    t.add_argument("--hue", type=int, default=0, help="0-360")
+    t.add_argument("--sat", type=int, default=100, help="0-100")
+    t.add_argument("--bri", type=int, default=60, help="1-100")
+    t.add_argument("--white", action="store_true", help="bianco caldo invece del colore")
+    t.add_argument("--off", action="store_true", help="spegni la lampadina")
+    t.add_argument("--effect", choices=["none", "breathe", "cycle"], default="none",
+                   help="prova un effetto (cycle alterna il colore con quello a +120°)")
+    t.add_argument("--seconds", type=int, default=30, help="durata della prova effetto")
+    t.add_argument("--debug", action="store_true", help="log dettagliato di python-kasa su stderr")
+    args = p.parse_args()
+    if args.mode == "test":
+        if args.debug:
+            import logging
+            logging.basicConfig(level=logging.DEBUG, format="%(name)s: %(message)s")
+        return asyncio.run(cli_test(args))
+    try:
+        asyncio.run(Server().run())
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

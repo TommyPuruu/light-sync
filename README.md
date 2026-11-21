@@ -1,0 +1,157 @@
+# TapoTune
+
+TapoTune è un'app per la barra dei menu di macOS (13+). Colora una lampadina TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
+
+```
+Spotify Web API ──(ogni 3 s mentre suona)──► AppState ──► ColorExtractor (Swift, 64×64)
+                                                │
+                                                └──► TapoBridge ──(JSON su pipe)──► tapo_helper.py ──► python-kasa ──► L530
+```
+
+| Modulo | File | Ruolo |
+|---|---|---|
+| SpotifyClient | `Sources/Spotify/` | OAuth PKCE, token nel Portachiavi, refresh automatico, `currently-playing` |
+| ColorExtractor | `Sources/Color/ColorExtractor.swift` | colore dominante *vivace* (36 bucket di tonalità pesati per saturazione) |
+| TapoBridge | `Sources/Tapo/` | gestisce il processo Python e il venv |
+| AppState | `Sources/App/AppState.swift` | polling adattivo, regole pausa/stop, stato per il popover |
+| Helper | `Helper/tapo_helper.py` | sessione persistente con la lampadina, fade software, limite di 1 colore ogni 2 s |
+
+## Consumo energetico
+
+- **Polling adattivo.** Ogni 3 s solo mentre la musica suona. In pausa o senza riproduzione passa a 10 s, poi a 30 s dopo 5 minuti. Rispetta `Retry-After` sui 429.
+- **Timer con tolleranza.** macOS può accorpare i risvegli dell'app con quelli degli altri timer.
+- **Nessun polling quando non serve.** Si ferma con la sincronizzazione spenta, con il Mac in stop e con la rete assente: un `NWPathMonitor` lo riattiva al ritorno della rete.
+- **Aggiornamento immediato con l'app Spotify desktop.** La notifica di sistema di Spotify fa partire subito un nuovo controllo, senza aspettare il timer.
+- **Copertina scaricata una volta per brano.** Si usa la versione da 300 px, decodificata direttamente a 64 px con ImageIO. Il colore resta in cache per URL.
+- **Helper Python solo con la sincronizzazione accesa.** A riposo dorme sulla stdin (0% CPU). Unisce i comandi ravvicinati e invia alla lampadina solo i colori cambiati.
+- Misurato in Debug con la sincronizzazione spenta: 0,0% CPU e 16 MB di RAM.
+
+## 1. Creare l'app Spotify
+
+1. Vai su <https://developer.spotify.com/dashboard> e premi **Create app**.
+2. Dai un nome e una descrizione qualsiasi.
+3. In **Redirect URIs** inserisci esattamente `tapotune://callback` e premi **Add**.
+4. In **Which API/SDKs are you planning to use?** seleziona **Web API**.
+5. Salva, apri **Settings** e copia il **Client ID**. Il Client Secret non serve: l'app usa PKCE.
+6. Le app in "Development mode" funzionano solo per gli account elencati in **User Management**. Il proprietario dell'app è già incluso.
+
+## 2. Trovare l'IP della lampadina
+
+- **App Tapo.** Apri la lampadina, poi ⚙︎ → **Informazioni dispositivo** → **Indirizzo IP**.
+- **Da terminale**, una volta creato il venv (punto 3):
+  ```bash
+  ~/Library/Application\ Support/TapoTune/venv/bin/kasa discover
+  ```
+- **Dal router**, nella lista dei client DHCP. Conviene anche riservare un IP fisso alla lampadina, così non cambia.
+
+## 3. Installare le dipendenze Python
+
+La strada più semplice: nel popover premi **Installa dipendenze Python**. L'app crea il venv in `~/Library/Application Support/TapoTune/venv`.
+
+In alternativa, da terminale:
+
+```bash
+./Helper/setup_helper.sh
+```
+
+Lo script usa il Python più recente che trova: prima Homebrew 3.11–3.14, poi `/usr/bin/python3` (3.9). La versione di python-kasa dipende dal Python (vedi la sezione TPAP più sotto). L'unica dipendenza è `python-kasa`. Pillow non serve, perché il colore viene estratto in Swift.
+
+### Test da riga di comando (colore fisso)
+
+```bash
+V=~/Library/Application\ Support/TapoTune/venv/bin/python
+TAPO_USERNAME=tua@email.it "$V" Helper/tapo_helper.py test --host 192.168.1.50 --hue 280 --sat 90 --bri 60
+"$V" Helper/tapo_helper.py test --host 192.168.1.50 --white --bri 50   # bianco caldo
+"$V" Helper/tapo_helper.py test --host 192.168.1.50 --off
+```
+
+La password viene chiesta senza mostrarla a schermo. In alternativa si può passare in `TAPO_PASSWORD`.
+
+### Firmware con cifratura TPAP (L530E recenti)
+
+I firmware Tapo più recenti usano un nuovo protocollo, **TPAP**, che nessuna release di python-kasa supporta ancora (ultima verifica: 0.12.0, ottobre 2026). Per questo `requirements.txt` sceglie la versione in base al Python:
+
+- **Python 3.11+**: il codice della PR [python-kasa#1592](https://github.com/python-kasa/python-kasa/pull/1592), che aggiunge TPAP. È **sperimentale** (non ancora approvato dai manutentori) ed è fissato al commit `a1a6c38`, così un aggiornamento del branch non cambia nulla senza che tu lo sappia. Comunica solo con la lampadina, in rete locale.
+- **Python 3.9**: python-kasa 0.7.7, che non supporta TPAP.
+
+Quindi installa prima Python 3.11+ e poi crea il venv:
+
+```bash
+brew install python@3.13
+./Helper/setup_helper.sh
+```
+
+Per capire se una lampadina usa TPAP:
+
+```bash
+~/Library/Application\ Support/TapoTune/venv/bin/kasa discover
+```
+
+Se la discovery ne riporta il campo `owner`, la lampadina va comandata con l'account Tapo a cui è associata. Con un altro account il popover mostra "La lampadina è associata a un altro account Tapo".
+
+Se la lampadina risponde `STAT_ACCESS_ERROR … attempts left` anche con la password giusta, ogni tentativo fallito avvicina il blocco. Prima di riprovare:
+1. Nell'app Tapo attiva **Me → Tapo Lab / Servizi di terzi → Compatibilità con terze parti**.
+2. Stacca la corrente della lampadina per 10 s, così si risincronizza con l'account (serve anche dopo un cambio password).
+3. Solo se non basta: rimuovila dall'app, fai il reset e aggiungila di nuovo.
+
+La lampadina accetta solo l'account che la possiede. `Helper/check_owner.py` (da eseguire con il Python del venv) elenca le lampadine in rete e indica quali appartengono alla tua email; il confronto avviene in locale.
+
+Quando TPAP arriverà in una release di python-kasa, sostituisci la riga della PR in `Helper/requirements.txt` con `python-kasa>=<quella versione>` e premi **Reinstalla Python**.
+
+## 4. Compilare in Xcode
+
+Il progetto è generato con [XcodeGen](https://github.com/yonaskolb/XcodeGen) a partire da `project.yml`.
+
+```bash
+xcodegen generate
+open TapoTune.xcodeproj
+```
+
+In Xcode seleziona il tuo Team in *Signing & Capabilities* e premi **Run** (⌘R). L'app compare solo nella barra dei menu (`LSUIElement`).
+
+Da riga di comando, con Xcode installato su un disco esterno:
+
+```bash
+DEVELOPER_DIR="/Volumes/Samsung 970 EVO Pro/Apps/Xcode.app/Contents/Developer" \
+  xcodebuild -project TapoTune.xcodeproj -scheme TapoTune -configuration Debug -derivedDataPath build build
+```
+
+Test dell'estrazione del colore su immagini qualsiasi:
+
+```bash
+build/Build/Products/Debug/TapoTune.app/Contents/MacOS/TapoTune --extract copertina1.jpg copertina2.png
+```
+
+## Uso
+
+1. Apri ⚙︎ nel popover. Inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
+2. Inserisci IP, email e password Tapo, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
+3. Attiva **Sincronizzazione**. Lo slider imposta la luminosità massima della lampadina.
+4. Con **Musica in pausa** scegli cosa fa la lampadina quando la musica si ferma: lascia l'ultimo colore, passa a luce bianca calda oppure si spegne.
+
+## Effetti (tutti disattivabili)
+
+Si trovano in ⚙︎ → **Effetti**. Il selettore dell'effetto c'è anche nel popover principale.
+
+| Opzione | Cosa fa | Predefinito |
+|---|---|---|
+| Transizione morbida | passa da un colore all'altro in 4 passi (circa 1 s) | attiva |
+| Lampo al cambio brano | un breve lampo a piena luminosità quando cambia il brano | spento |
+| Effetto **Respiro** | la luminosità sale e scende lentamente (ciclo di 10 s) | — |
+| Effetto **Ciclo colori copertina** | alterna fino a 3 colori della copertina, ognuno per 12 s | — |
+
+Gli effetti girano nell'helper, vicino alla lampadina, quindi l'app sul Mac non si risveglia per animarli. In pausa, con "Lascia l'ultimo colore", l'effetto si ferma e resta il colore fisso. Per vedere un effetto da riga di comando aggiungi al test `--effect breathe` oppure `--effect cycle --seconds 30`.
+
+## Calibrazione colori
+
+I LED della L530 non seguono la ruota dei colori dello schermo: il rosso è più forte, quindi il viola tende al fucsia e l'arancione al giallo. TapoTune corregge la tonalità con 9 colori di riferimento e interpola tra l'uno e l'altro. I valori predefiniti spostano il viola (275°) a 258° e il magenta a 288°.
+
+Per regolarli: ⚙︎ → **Calibra colori…** (la sincronizzazione deve essere attiva). Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al quadrato a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina predefiniti** riporta i valori iniziali.
+
+Con `TapoTune --extract copertina.jpg` vedi anche la tonalità che verrebbe inviata alla lampadina e la palette usata dal ciclo colori.
+
+## Sicurezza
+
+- Nel Portachiavi (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) finiscono i token Spotify e la password Tapo. In UserDefaults restano solo Client ID, IP ed email.
+- Le credenziali arrivano all'helper solo attraverso la pipe stdin. Non passano mai da argv né dall'ambiente, e non finiscono nei log. L'helper scrive la diagnostica solo su stderr, senza segreti.
+- Il login usa `ASWebAuthenticationSession` con PKCE S256 e il parametro `state`, così nessun'altra app può intercettare il redirect `tapotune://`.

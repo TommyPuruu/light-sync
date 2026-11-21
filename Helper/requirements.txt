@@ -1,0 +1,5 @@
+# Python 3.9 (macOS di sistema): ultima release compatibile, senza supporto TPAP.
+python-kasa>=0.7.7 ; python_version < "3.11"
+# Python 3.11+: supporto TPAP sperimentale (PR python-kasa#1592, fissata a un commit).
+# Quando sarà rilasciato, sostituire con: python-kasa>=<versione con TPAP>
+python-kasa @ https://github.com/ZeliardM/python-kasa/archive/a1a6c3854ace705b21357b357354d4ae8b6307b4.zip ; python_version >= "3.11"
