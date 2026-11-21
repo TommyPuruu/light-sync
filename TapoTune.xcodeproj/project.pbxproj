@@ -10,6 +10,7 @@
 		08ACCA44C78D3F98E99D3092 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47ED32338BA6EF348E2585C5 /* AppState.swift */; };
 		1ABB561CBD07B7EEF44B7BC1 /* SpotifyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */; };
 		1DB07D78CD26B59672917AAB /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E3F284DE79702698A7749 /* CalibrationView.swift */; };
+		1DD0C6DDCAB2D86D16464BF1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8AF5BAAF1345AE16E0BCB533 /* Assets.xcassets */; };
 		37FE2BF750AA8FF70F61E284 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430C33A4ADE92D596EAF319C /* SettingsView.swift */; };
 		55E4E58E10D5353023A7D0BD /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E69CB50FC999DED01E43F63 /* Keychain.swift */; };
 		5D22FBEC65B9390A70998ED8 /* TapoBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */; };
@@ -35,6 +36,7 @@
 		5800318FD75D706992FED1AF /* BulbCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbCalibration.swift; sourceTree = "<group>"; };
 		75B1438FCDE028FAB2376F31 /* tapo_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = tapo_helper.py; sourceTree = "<group>"; };
 		88D8884998661F8C00EB8AFF /* ColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtractor.swift; sourceTree = "<group>"; };
+		8AF5BAAF1345AE16E0BCB533 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyClient.swift; sourceTree = "<group>"; };
 		9432207DF9BC87ADA7098D30 /* Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Snapshot.swift; sourceTree = "<group>"; };
 		989E3F284DE79702698A7749 /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationView.swift; sourceTree = "<group>"; };
@@ -111,6 +113,7 @@
 		CDBEEE635A7E36E71CB36C7F /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				8AF5BAAF1345AE16E0BCB533 /* Assets.xcassets */,
 				D3607C495E1C8B1D88F5008F /* Info.plist */,
 				52561AED02511307462ED986 /* App */,
 				55A2FD35F5A74887692487CD /* Color */,
@@ -200,6 +203,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1DD0C6DDCAB2D86D16464BF1 /* Assets.xcassets in Resources */,
 				FEB3CFC492AAD911F897D462 /* requirements.txt in Resources */,
 				D6AB99042008ED77AE901744 /* tapo_helper.py in Resources */,
 			);

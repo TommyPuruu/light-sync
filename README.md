@@ -122,6 +122,14 @@ Test dell'estrazione del colore su immagini qualsiasi:
 build/Build/Products/Debug/TapoTune.app/Contents/MacOS/TapoTune --extract copertina1.jpg copertina2.png
 ```
 
+### Icona dell'app
+
+L'icona è disegnata da `Tools/make_icon.swift` con CoreGraphics: è un disegno originale, perché la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per rigenerarla:
+
+```bash
+swift Tools/make_icon.swift Sources/Assets.xcassets/AppIcon.appiconset
+```
+
 ## Uso
 
 1. Apri ⚙︎ nel popover. Inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
