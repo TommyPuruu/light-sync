@@ -399,7 +399,12 @@ final class AppState: ObservableObject {
         case "auth":
             return message.contains("another TP-Link account")
                 ? "Associata a un altro account Tapo" : "Credenziali Tapo rifiutate"
-        case "unreachable": return "Non raggiungibile\(host.isEmpty ? "" : " (\(host))")"
+        case "unreachable":
+            // Errno 65 with the bulb online = macOS Local Network privacy is blocking us.
+            if message.contains("No route to host") || message.contains("Errno 65") {
+                return "macOS blocca la rete locale: Impostazioni di Sistema → Privacy e sicurezza → Rete locale → attiva Light Sync"
+            }
+            return "Non raggiungibile\(host.isEmpty ? "" : " (\(host))"): riprovo ogni 30 s"
         case "unsupported": return "Firmware non supportato da python-kasa"
         case "missing_dependency": return "python-kasa mancante: reinstalla le dipendenze"
         default:

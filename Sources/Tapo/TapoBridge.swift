@@ -110,6 +110,19 @@ actor TapoBridge {
         }
     }
 
+    /// ~/Library/Logs/Light Sync/helper.log, restarted at every helper launch (stays small).
+    static var logURL: URL {
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Logs/Light Sync/helper.log")
+    }
+
+    private static func logHandle() -> FileHandle? {
+        let url = logURL
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        return try? FileHandle(forWritingTo: url)
+    }
+
     // MARK: - Private
 
     private func launch() throws {
@@ -125,7 +138,7 @@ actor TapoBridge {
         let inPipe = Pipe(), outPipe = Pipe()
         p.standardInput = inPipe
         p.standardOutput = outPipe
-        p.standardError = FileHandle.nullDevice     // diagnostics are not needed in the app
+        p.standardError = Self.logHandle() ?? FileHandle.nullDevice   // diagnostics, never credentials
 
         let events = self.events
         let buffer = LineBuffer()

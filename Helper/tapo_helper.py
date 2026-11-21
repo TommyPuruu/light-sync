@@ -206,6 +206,7 @@ class Server:
     def __init__(self) -> None:
         self.bulbs: dict = {}                  # id -> Bulb, in the app's order
         self.retry_at: dict = {}               # id -> monotonic time of the next connect attempt
+        self.retry_tasks: dict = {}            # id -> background reconnect task
         self.target: Optional[dict] = None
         self.wake = asyncio.Event()
         self.last_applied = 0.0
@@ -222,6 +223,9 @@ class Server:
         self.bulbs = {"main": value}
 
     def emit(self, **payload) -> None:
+        if payload.get("event") in ("ready", "error"):
+            # Events carry device error codes and bulb ids only, never credentials.
+            log(f"{payload.get('event')} bulb={payload.get('bulb')} {payload.get('kind', '')} {payload.get('message', '')}".rstrip())
         sys.stdout.write(json.dumps(payload) + "\n")
         sys.stdout.flush()
 
@@ -257,6 +261,9 @@ class Server:
         """{"cmd":"config","bulbs":[{"id","host","username","password"}, ...]}
         (the old single-bulb form with host/username/password is accepted too)."""
         await self.stop_effect()
+        for t in self.retry_tasks.values():
+            t.cancel()
+        self.retry_tasks = {}
         for b in self.bulbs.values():
             await b.close()
         entries = msg.get("bulbs")
@@ -267,6 +274,7 @@ class Server:
                                              str(e.get("password", "")))
                       for e in entries if e.get("host")}
         self.retry_at = {}
+        log(f"config: {len(self.bulbs)} bulb(s) " + ", ".join(b.host for b in self.bulbs.values()))
         if not self.bulbs:
             self.emit(event="error", kind="protocol", message="nessuna lampadina configurata")
             return
@@ -281,7 +289,24 @@ class Server:
         except Exception as exc:  # noqa: BLE001
             self.retry_at[bulb_id] = time.monotonic() + RETRY_AFTER
             self.emit(event="error", bulb=bulb_id, kind=classify(exc), message=str(exc) or type(exc).__name__)
+            self.schedule_retry(bulb_id, bulb)
             return False
+
+    def schedule_retry(self, bulb_id: str, bulb: Bulb) -> None:
+        """Keeps trying a bulb that did not answer (switched off at the wall, macOS still
+        asking for Local Network access…) every RETRY_AFTER s, so it comes back by itself
+        instead of waiting for the next song. "ready" makes the app re-send the colour."""
+        task = self.retry_tasks.get(bulb_id)
+        if task is not None and not task.done():
+            return
+
+        async def retry() -> None:
+            await asyncio.sleep(RETRY_AFTER)
+            if self.bulbs.get(bulb_id) is bulb and not bulb.connected:
+                self.retry_tasks.pop(bulb_id, None)
+                await self.connect_one(bulb_id, bulb)
+
+        self.retry_tasks[bulb_id] = asyncio.create_task(retry())
 
     async def usable(self, bulb_id: str, bulb: Bulb) -> bool:
         """Connected, or due for a new connection attempt."""
@@ -322,6 +347,7 @@ class Server:
             await bulb.close()                 # reconnect on the next command
             self.retry_at[bulb_id] = time.monotonic() + RETRY_AFTER
             self.emit(event="error", bulb=bulb_id, kind=classify(exc), message=str(exc) or type(exc).__name__)
+            self.schedule_retry(bulb_id, bulb)
             return False
 
     @staticmethod
@@ -461,6 +487,8 @@ class Server:
         finally:
             self.effect_stop.set()
             work.cancel()
+            for t in self.retry_tasks.values():
+                t.cancel()
             for b in self.bulbs.values():
                 await b.close()
 
