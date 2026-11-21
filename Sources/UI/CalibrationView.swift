@@ -6,6 +6,7 @@ struct CalibrationView: View {
     @EnvironmentObject private var state: AppState
     let done: () -> Void
     @State private var selected = 6   // start from "Viola", the colour that drifts most
+    @State private var low = false    // which set is being tuned: normal or low brightness
 
     private var anchors: [BulbCalibration.Anchor] { BulbCalibration.anchors }
 
@@ -19,6 +20,19 @@ struct CalibrationView: View {
                 Label("Attiva la sincronizzazione per vedere i colori sulla lampadina.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange)
             }
+
+            Picker("Luminosità", selection: $low) {
+                Text("Normale").tag(false)
+                Text("Bassa (\(Int(BulbCalibration.lowReference))%)").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .onChange(of: low) { _ in state.previewCalibration(anchor: selected, low: low) }
+            Text(low
+                 ? "Sotto il \(Int(BulbCalibration.normalFrom))% i LED sfasano (l'arancione diventa rosso, il viola blu): questa correzione si somma gradualmente."
+                 : "Usata dal \(Int(BulbCalibration.normalFrom))% di luminosità in su. Prova a \(state.calibrationBrightness(low: false))%.")
+                .font(.caption2).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 6) {
                 ForEach(anchors.indices, id: \.self) { i in
@@ -51,35 +65,38 @@ struct CalibrationView: View {
                 Text("\(anchors[(selected + 1) % anchors.count].name) →")
                     .font(.caption2).foregroundStyle(.secondary)
             }
-            Text("La lampadina si aggiorna al massimo ogni 2 secondi.")
-                .font(.caption2).foregroundStyle(.secondary)
 
             HStack {
                 Button {
                     state.resetCalibration()
-                    state.previewCalibration(anchor: selected)
+                    state.previewCalibration(anchor: selected, low: low)
                 } label: { Label("Ripristina", systemImage: "arrow.uturn.backward") }
                 Spacer()
                 Button("Fine") { state.endCalibration(); done() }
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .onAppear { state.previewCalibration(anchor: selected) }
+        .onAppear { state.previewCalibration(anchor: selected, low: low) }
     }
 
     private func select(_ i: Int) {
         selected = i
-        state.previewCalibration(anchor: i)
+        state.previewCalibration(anchor: i, low: low)
     }
 
     private var offsetBinding: Binding<Double> {
         Binding(
-            get: { state.calibration.offsets[selected] },
+            get: { low ? state.calibration.lowOffsets[selected] : state.calibration.offsets[selected] },
             set: { value in
                 let rounded = value.rounded()
-                guard rounded != state.calibration.offsets[selected] else { return }
-                state.calibration.offsets[selected] = rounded
-                state.previewCalibration(anchor: selected)
+                if low {
+                    guard rounded != state.calibration.lowOffsets[selected] else { return }
+                    state.calibration.lowOffsets[selected] = rounded
+                } else {
+                    guard rounded != state.calibration.offsets[selected] else { return }
+                    state.calibration.offsets[selected] = rounded
+                }
+                state.previewCalibration(anchor: selected, low: low)
             })
     }
 
@@ -88,6 +105,7 @@ struct CalibrationView: View {
     }
 
     private func bulbHue(_ i: Int) -> Int {
-        Int(state.calibration.bulbHue(for: anchors[i].hue).rounded()) % 360
+        let bri = Double(state.calibrationBrightness(low: low))
+        return Int(state.calibration.bulbHue(for: anchors[i].hue, brightness: bri).rounded()) % 360
     }
 }

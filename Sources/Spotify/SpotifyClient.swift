@@ -8,7 +8,8 @@ struct SpotifyTrack: Equatable, Sendable {
 }
 
 enum PlaybackState: Equatable, Sendable {
-    case playing(SpotifyTrack)
+    /// `remaining`: seconds left in the track, used to poll right when it ends.
+    case playing(SpotifyTrack, remaining: TimeInterval?)
     case paused(SpotifyTrack)
     case nothing
     case rateLimited(retryAfter: TimeInterval)
@@ -79,6 +80,42 @@ actor SpotifyClient {
         }
     }
 
+    /// Full track info (artwork included) for a Spotify track ID: used when the desktop app
+    /// announces a change, so we never wait for `currently-playing` to catch up.
+    func track(id: String) async throws -> SpotifyTrack? {
+        guard isLoggedIn, let url = URL(string: "https://api.spotify.com/v1/tracks/\(id)") else {
+            return try await oembed(id: id)
+        }
+        var (data, http) = try await get(url, token: try await validToken())
+        if http.statusCode == 401 { (data, http) = try await get(url, token: try await refreshedToken()) }
+        guard http.statusCode == 200 else { return try await oembed(id: id) }
+        return Self.parseItem(data)
+    }
+
+    /// The next track in the user's queue, so its colour can be prepared in advance.
+    func nextInQueue() async throws -> SpotifyTrack? {
+        guard isLoggedIn else { return nil }
+        let url = URL(string: "https://api.spotify.com/v1/me/player/queue")!
+        let (data, http) = try await get(url, token: try await validToken())
+        guard http.statusCode == 200,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let first = (obj["queue"] as? [Any])?.first,
+              let item = try? JSONSerialization.data(withJSONObject: first) else { return nil }
+        return Self.parseItem(item)
+    }
+
+    /// Public, token-free endpoint: gives the cover even when not logged in.
+    private func oembed(id: String) async throws -> SpotifyTrack? {
+        var c = URLComponents(string: "https://open.spotify.com/oembed")!
+        c.queryItems = [.init(name: "url", value: "https://open.spotify.com/track/\(id)")]
+        guard let url = c.url else { return nil }
+        let (data, resp) = try await session.data(from: url)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return SpotifyTrack(id: id, title: obj["title"] as? String ?? "", artist: "",
+                            imageURL: (obj["thumbnail_url"] as? String).flatMap(URL.init(string:)))
+    }
+
     func downloadImage(_ url: URL) async throws -> Data {
         let (data, _) = try await session.data(from: url)
         return data
@@ -130,27 +167,37 @@ actor SpotifyClient {
         Keychain.set(t.flatMap { try? JSONEncoder().encode($0) }, for: .spotifyTokens)
     }
 
-    static func parse(_ data: Data) -> PlaybackState {
-        struct Image: Decodable { let url: URL; let width: Int? }
-        struct Named: Decodable { let name: String }
-        struct Album: Decodable { let images: [Image] }
-        struct Show: Decodable { let name: String; let images: [Image] }
-        struct Item: Decodable {
-            let id: String?; let name: String; let uri: String?
-            let album: Album?; let artists: [Named]?
-            let images: [Image]?; let show: Show?
-        }
-        struct Body: Decodable { let is_playing: Bool; let item: Item? }
+    private struct Image: Decodable { let url: URL; let width: Int? }
+    private struct Named: Decodable { let name: String }
+    private struct Album: Decodable { let images: [Image] }
+    private struct Show: Decodable { let name: String; let images: [Image] }
+    private struct Item: Decodable {
+        let id: String?; let name: String; let uri: String?
+        let album: Album?; let artists: [Named]?
+        let images: [Image]?; let show: Show?
+        let duration_ms: Double?
 
+        var track: SpotifyTrack {
+            let images = album?.images ?? self.images ?? show?.images ?? []
+            // Prefer ~300 px: big enough for the popover, small download; extraction only needs 64 px.
+            let image = images.min(by: { abs(($0.width ?? 300) - 300) < abs(($1.width ?? 300) - 300) })
+            return SpotifyTrack(
+                id: id ?? uri ?? name,
+                title: name,
+                artist: artists?.map(\.name).joined(separator: ", ") ?? show?.name ?? "",
+                imageURL: image?.url)
+        }
+    }
+
+    static func parseItem(_ data: Data) -> SpotifyTrack? {
+        (try? JSONDecoder().decode(Item.self, from: data))?.track
+    }
+
+    static func parse(_ data: Data) -> PlaybackState {
+        struct Body: Decodable { let is_playing: Bool; let item: Item?; let progress_ms: Double? }
         guard let body = try? JSONDecoder().decode(Body.self, from: data), let item = body.item else { return .nothing }
-        let images = item.album?.images ?? item.images ?? item.show?.images ?? []
-        // Prefer ~300 px: big enough for the popover, small download; extraction only needs 64 px.
-        let image = images.min(by: { abs(($0.width ?? 300) - 300) < abs(($1.width ?? 300) - 300) })
-        let track = SpotifyTrack(
-            id: item.id ?? item.uri ?? item.name,
-            title: item.name,
-            artist: item.artists?.map(\.name).joined(separator: ", ") ?? item.show?.name ?? "",
-            imageURL: image?.url)
-        return body.is_playing ? .playing(track) : .paused(track)
+        var remaining: TimeInterval?
+        if let d = item.duration_ms, let p = body.progress_ms { remaining = max(0, (d - p) / 1000) }
+        return body.is_playing ? .playing(item.track, remaining: remaining) : .paused(item.track)
     }
 }

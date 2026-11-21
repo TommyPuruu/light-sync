@@ -3,25 +3,37 @@
 TapoTune è un'app per la barra dei menu di macOS (13+). Colora una lampadina TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
 
 ```
-Spotify Web API ──(ogni 3 s mentre suona)──► AppState ──► ColorExtractor (Swift, 64×64)
-                                                │
-                                                └──► TapoBridge ──(JSON su pipe)──► tapo_helper.py ──► python-kasa ──► L530
+App Spotify sul Mac ──(notifica istantanea al cambio brano)──┐
+Spotify Web API ──(controllo di sicurezza / altri dispositivi)─┴► AppState ──► ColorExtractor (Swift, 64×64)
+                                                                   │
+                                                                   └──► TapoBridge ──(JSON su pipe)──► tapo_helper.py ──► python-kasa ──► L530
 ```
+
+### Cambio brano immediato
+
+Con l'app Spotify desktop aperta sul Mac, TapoTune non aspetta il polling. Spotify invia una notifica di sistema nell'istante in cui il brano cambia, sia quando lo salti sia quando finisce. La notifica contiene già l'ID del brano.
+
+- **Copertina già pronta.** Appena parte un brano, TapoTune guarda il successivo nella coda e ne prepara in anticipo copertina e colori. Al cambio non serve alcuna richiesta di rete.
+- **Altrimenti una sola richiesta veloce.** Se il brano non era in coda, la copertina arriva con una richiesta a `/v1/tracks`, oppure all'endpoint pubblico oEmbed di Spotify, che funziona anche senza login.
+- **Il Web API resta come controllo di sicurezza.** Per qualche secondo dopo la notifica le sue risposte vengono ignorate, perché riportano ancora il brano precedente.
+- **Altri dispositivi.** Se ascolti dal telefono o dal web player, vale il polling ogni 3 s, con un controllo in più esattamente alla fine del brano.
+
+*Media player del Mac:* dal macOS 15.4 Apple non permette più alle app di terze parti di leggere "In riproduzione" (MediaRemote), quindi TapoTune usa la notifica dell'app Spotify, che è ugualmente istantanea.
 
 | Modulo | File | Ruolo |
 |---|---|---|
 | SpotifyClient | `Sources/Spotify/` | OAuth PKCE, token nel Portachiavi, refresh automatico, `currently-playing` |
 | ColorExtractor | `Sources/Color/ColorExtractor.swift` | colore dominante *vivace* (36 bucket di tonalità pesati per saturazione) |
 | TapoBridge | `Sources/Tapo/` | gestisce il processo Python e il venv |
-| AppState | `Sources/App/AppState.swift` | polling adattivo, regole pausa/stop, stato per il popover |
-| Helper | `Helper/tapo_helper.py` | sessione persistente con la lampadina, fade software, limite di 1 colore ogni 2 s |
+| AppState | `Sources/App/AppState.swift` | notifiche di Spotify desktop, coda pre-caricata, polling adattivo, regole pausa/stop |
+| Helper | `Helper/tapo_helper.py` | sessione persistente con la lampadina, dissolvenza a tempo, raggruppa i comandi ravvicinati |
 
 ## Consumo energetico
 
 - **Polling adattivo.** Ogni 3 s solo mentre la musica suona. In pausa o senza riproduzione passa a 10 s, poi a 30 s dopo 5 minuti. Rispetta `Retry-After` sui 429.
 - **Timer con tolleranza.** macOS può accorpare i risvegli dell'app con quelli degli altri timer.
 - **Nessun polling quando non serve.** Si ferma con la sincronizzazione spenta, con il Mac in stop e con la rete assente: un `NWPathMonitor` lo riattiva al ritorno della rete.
-- **Aggiornamento immediato con l'app Spotify desktop.** La notifica di sistema di Spotify fa partire subito un nuovo controllo, senza aspettare il timer.
+- **Aggiornamento immediato con l'app Spotify desktop.** Si usa la notifica di sistema di Spotify, senza nessun timer. Mentre arrivano le notifiche, il polling del Web API scende a una volta ogni 15 s.
 - **Copertina scaricata una volta per brano.** Si usa la versione da 300 px, decodificata direttamente a 64 px con ImageIO. Il colore resta in cache per URL.
 - **Helper Python solo con la sincronizzazione accesa.** A riposo dorme sulla stdin (0% CPU). Unisce i comandi ravvicinati e invia alla lampadina solo i colori cambiati.
 - Misurato in Debug con la sincronizzazione spenta: 0,0% CPU e 16 MB di RAM.
@@ -134,7 +146,7 @@ swift Tools/make_icon.swift Sources/Assets.xcassets/AppIcon.appiconset
 
 1. Apri ⚙︎ nel popover. Inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
 2. Inserisci IP, email e password Tapo, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
-3. Attiva **Sincronizzazione**. Lo slider imposta la luminosità massima della lampadina.
+3. Attiva **Sincronizzazione**. Lo slider imposta la luminosità della lampadina: il valore è lo stesso dell'app Tapo, quindi il 15% qui è il 15% lì.
 4. Con **Musica in pausa** scegli cosa fa la lampadina quando la musica si ferma: lascia l'ultimo colore, passa a luce bianca calda oppure si spegne.
 
 ## Effetti (tutti disattivabili)
@@ -143,7 +155,9 @@ Si trovano in ⚙︎ → **Effetti**. Il selettore dell'effetto c'è anche nel p
 
 | Opzione | Cosa fa | Predefinito |
 |---|---|---|
-| Transizione morbida | passa da un colore all'altro in 4 passi (circa 1 s) | attiva |
+| Transizione morbida | passa da un colore all'altro con una curva morbida | attiva |
+| Durata cambio colore | da 0,2 s (quasi istantaneo) a 5 s (lentissimo) | 1,0 s |
+| Morbidezza | passaggi intermedi al secondo: Bassa 3, Media 5, Alta 8, Massima 12. Se la lampadina risponde lenta, i passaggi in ritardo vengono saltati e la durata resta quella scelta | Media |
 | Lampo al cambio brano | un breve lampo a piena luminosità quando cambia il brano | spento |
 | Effetto **Respiro** | la luminosità sale e scende lentamente (ciclo di 10 s) | — |
 | Effetto **Ciclo colori copertina** | alterna fino a 3 colori della copertina, ognuno per 12 s | — |
@@ -154,7 +168,9 @@ Gli effetti girano nell'helper, vicino alla lampadina, quindi l'app sul Mac non 
 
 I LED della L530 non seguono la ruota dei colori dello schermo: il rosso è più forte, quindi il viola tende al fucsia e l'arancione al giallo. TapoTune corregge la tonalità con 9 colori di riferimento e interpola tra l'uno e l'altro. I valori predefiniti spostano il viola (275°) a 258° e il magenta a 288°.
 
-Per regolarli: ⚙︎ → **Calibra colori…** (la sincronizzazione deve essere attiva). Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al quadrato a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina predefiniti** riporta i valori iniziali.
+A luminosità molto bassa i LED sfasano in un altro modo: l'arancione diventa rosso intenso e il viola diventa blu. Per questo c'è una seconda serie di correzioni, misurata al 5%. Sotto il 25% TapoTune la miscela gradualmente con quella normale: al 15% pesano metà ciascuna, dal 25% in su vale solo quella normale.
+
+Per regolarli: ⚙︎ → **Calibra colori…**. In alto scegli **Normale** oppure **Bassa (5%)**: la lampadina mostra il colore a quella luminosità. (la sincronizzazione deve essere attiva). Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al quadrato a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina predefiniti** riporta i valori iniziali.
 
 Con `TapoTune --extract copertina.jpg` vedi anche la tonalità che verrebbe inviata alla lampadina e la palette usata dal ciclo colori.
 

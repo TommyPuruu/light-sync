@@ -27,6 +27,28 @@ enum LightEffect: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// How many intermediate colours a transition uses (steps per second).
+enum FadeSmoothness: String, CaseIterable, Identifiable, Sendable {
+    case low, medium, high, max
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .low: "Bassa"
+        case .medium: "Media"
+        case .high: "Alta"
+        case .max: "Massima"
+        }
+    }
+    var stepsPerSecond: Double {
+        switch self {
+        case .low: 3
+        case .medium: 5
+        case .high: 8
+        case .max: 12
+        }
+    }
+}
+
 enum ConnectionStatus: Equatable {
     case off, connecting, ok(String), warning(String), error(String)
 
@@ -69,10 +91,16 @@ final class AppState: ObservableObject {
     @Published var maxBrightness: Double { didSet { defaults.set(maxBrightness, forKey: "maxBrightness") } }
     @Published var pauseBehavior: PauseBehavior { didSet { defaults.set(pauseBehavior.rawValue, forKey: "pauseBehavior") } }
     @Published var fadeEnabled: Bool { didSet { defaults.set(fadeEnabled, forKey: "fadeEnabled"); reapply() } }
+    /// Seconds a colour change lasts (only with `fadeEnabled`).
+    @Published var fadeDuration: Double { didSet { defaults.set(fadeDuration, forKey: "fadeDuration") } }
+    @Published var fadeSmoothness: FadeSmoothness { didSet { defaults.set(fadeSmoothness.rawValue, forKey: "fadeSmoothness") } }
     @Published var effect: LightEffect { didSet { defaults.set(effect.rawValue, forKey: "effect"); reapply() } }
     @Published var flashOnChange: Bool { didSet { defaults.set(flashOnChange, forKey: "flashOnChange") } }
     @Published var calibration: BulbCalibration {
-        didSet { defaults.set(calibration.offsets, forKey: "calibration") }
+        didSet {
+            defaults.set(calibration.offsets, forKey: "calibration")
+            defaults.set(calibration.lowOffsets, forKey: "calibrationLow")
+        }
     }
     @Published var clientID: String { didSet { defaults.set(clientID, forKey: "clientID") } }
     @Published var bulbIP: String { didSet { defaults.set(bulbIP, forKey: "bulbIP") } }
@@ -99,6 +127,9 @@ final class AppState: ObservableObject {
     // Per-track caches so a pause/resume or a repeated track costs nothing.
     private var lastTrackID: String?
     private var colorCache: [URL: [LightColor]] = [:]
+    private var imageCache: [URL: NSImage] = [:]
+    private var knownTracks: [String: SpotifyTrack] = [:]   // prefetched from the queue
+    private var prefetchTask: Task<Void, Never>?
     private var pendingFlash = false
     private var lastBulbCommand: String?
     private var idleSince: Date?
@@ -106,6 +137,9 @@ final class AppState: ObservableObject {
     private var helperParked = false            // helper stopped on purpose after a long idle
     private var artworkURL: URL?
     private var lastSpotifyNotification: Date?  // Spotify desktop announces changes itself
+    /// For a few seconds after a desktop notification the app is right and the Web API is
+    /// stale (it still reports the previous track): polls in that window are ignored.
+    static let trustAppFor: TimeInterval = 6
     static let parkHelperAfter: TimeInterval = 600
 
     init() {
@@ -114,9 +148,12 @@ final class AppState: ObservableObject {
         maxBrightness = d.object(forKey: "maxBrightness") as? Double ?? 80
         pauseBehavior = PauseBehavior(rawValue: d.string(forKey: "pauseBehavior") ?? "") ?? .keepLast
         fadeEnabled = d.object(forKey: "fadeEnabled") as? Bool ?? true
+        fadeDuration = d.object(forKey: "fadeDuration") as? Double ?? 1.0
+        fadeSmoothness = FadeSmoothness(rawValue: d.string(forKey: "fadeSmoothness") ?? "") ?? .medium
         effect = LightEffect(rawValue: d.string(forKey: "effect") ?? "") ?? .none
         flashOnChange = d.bool(forKey: "flashOnChange")
-        calibration = BulbCalibration(offsets: d.array(forKey: "calibration") as? [Double] ?? [])
+        calibration = BulbCalibration(offsets: d.array(forKey: "calibration") as? [Double] ?? [],
+                                      lowOffsets: d.array(forKey: "calibrationLow") as? [Double] ?? [])
         clientID = d.string(forKey: "clientID") ?? ""
         bulbIP = d.string(forKey: "bulbIP") ?? ""
         tapoEmail = d.string(forKey: "tapoEmail") ?? ""
@@ -279,10 +316,11 @@ final class AppState: ObservableObject {
 
     // MARK: - Polling (adaptive, to save battery)
 
-    private func restartPolling() {
+    private func restartPolling(after delay: Double = 0) {
         pollTask?.cancel()
         guard syncEnabled, !systemAsleep else { return }
         pollTask = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(1)) }
             while !Task.isCancelled {
                 guard let self else { return }
                 let next = await self.poll()
@@ -295,12 +333,19 @@ final class AppState: ObservableObject {
     /// One poll; returns seconds until the next one.
     private func poll() async -> Double {
         guard networkUp else { spotifyStatus = .error("Rete assente"); return 60 }  // path monitor wakes us earlier
-        guard isLoggedIn else { spotifyStatus = .warning("Accedi a Spotify"); return 3600 }
+        guard isLoggedIn else {
+            // Without login only the Spotify app on this Mac (notifications) drives the bulb.
+            if lastSpotifyNotification == nil { spotifyStatus = .warning("Accedi a Spotify") }
+            return 3600
+        }
         do {
             let state = try await spotify.currentlyPlaying()
             guard !Task.isCancelled else { return 3 }
+            if let last = lastSpotifyNotification, Date().timeIntervalSince(last) < Self.trustAppFor {
+                return playingInterval()   // the desktop app just told us; this answer may be stale
+            }
             switch state {
-            case .playing(let t):
+            case .playing(let t, let remaining):
                 spotifyStatus = .ok("In riproduzione")
                 idleSince = nil
                 let wasPlaying = isPlaying
@@ -311,7 +356,10 @@ final class AppState: ObservableObject {
                 }
                 if t.id != lastTrackID { await trackChanged(t) }
                 else if !wasPlaying { applyCurrentColor() }   // resumed after pause
-                return playingInterval()
+                // Poll right after the track ends instead of up to 3 s later.
+                let next = playingInterval()
+                if let remaining, remaining + 0.6 < next { return max(0.5, remaining + 0.6) }
+                return next
             case .paused(let t):
                 spotifyStatus = .ok("In pausa")
                 if track?.id != t.id { track = t; lastTrackID = nil; await loadArtwork(for: t, applyColor: false) }
@@ -380,6 +428,78 @@ final class AppState: ObservableObject {
         lastTrackID = t.id
         track = t
         await loadArtwork(for: t, applyColor: true)
+        prefetchNext()
+    }
+
+    // MARK: - Instant path: the Spotify app on this Mac
+
+    /// Spotify desktop posts this the moment a track changes (skip, natural end, pause).
+    /// We act on it directly instead of waiting for the Web API to catch up.
+    private func spotifyAppChanged(state: String?, uri: String?, title: String?, artist: String?) {
+        lastSpotifyNotification = Date()
+        guard syncEnabled, !systemAsleep else { return }
+        switch state {
+        case "Playing":
+            // Ads, local files and podcasts go through the normal poll, right now.
+            guard let uri, uri.hasPrefix("spotify:track:"), let id = uri.split(separator: ":").last.map(String.init)
+            else { lastSpotifyNotification = nil; restartPolling(); return }
+            spotifyStatus = .ok("In riproduzione")
+            idleSince = nil
+            let wasPlaying = isPlaying
+            isPlaying = true
+            if helperParked { helperParked = false; Task { await connectBulb() } }
+            if id != lastTrackID {
+                lastTrackID = id
+                let known = knownTracks[id]
+                let t = SpotifyTrack(id: id, title: title ?? known?.title ?? "", artist: artist ?? known?.artist ?? "",
+                                     imageURL: known?.imageURL)
+                track = t
+                Task { await resolveAndShow(t) }
+            } else if !wasPlaying {
+                applyCurrentColor()
+            }
+        case "Paused":
+            spotifyStatus = .ok("In pausa")
+            enterIdle()
+        case "Stopped":
+            spotifyStatus = .ok("Nessuna riproduzione")
+            enterIdle()
+        default:
+            break
+        }
+        restartPolling(after: Self.trustAppFor + 2)   // the later poll is only a safety net
+    }
+
+    /// Finds the cover (prefetched, or one quick lookup) and applies its colour.
+    private func resolveAndShow(_ t: SpotifyTrack) async {
+        var t = t
+        if t.imageURL == nil, let info = try? await spotify.track(id: t.id) {
+            t = SpotifyTrack(id: t.id, title: t.title.isEmpty ? info.title : t.title,
+                             artist: t.artist.isEmpty ? info.artist : t.artist, imageURL: info.imageURL)
+        }
+        guard lastTrackID == t.id else { return }   // skipped again meanwhile
+        guard t.imageURL != nil else {
+            lastTrackID = nil                        // let the next poll retry
+            restartPolling(after: 1)
+            return
+        }
+        track = t
+        await loadArtwork(for: t, applyColor: true)
+        prefetchNext()
+    }
+
+    /// Prepares the next queued track's cover and colours, so its change costs no network.
+    private func prefetchNext() {
+        guard isLoggedIn else { return }
+        prefetchTask?.cancel()
+        prefetchTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3), tolerance: .seconds(2))   // let this change settle
+            guard let self, !Task.isCancelled,
+                  let next = try? await self.spotify.nextInQueue(), let url = next.imageURL else { return }
+            if self.knownTracks.count > 30 { self.knownTracks.removeAll() }
+            self.knownTracks[next.id] = next
+            _ = await self.prepareArtwork(url)
+        }
     }
 
     private func loadArtwork(for t: SpotifyTrack, applyColor: Bool) async {
@@ -388,30 +508,27 @@ final class AppState: ObservableObject {
             if applyColor { color = .warmWhite; palette = [.warmWhite]; applyCurrentColor() }
             return
         }
-        if url == artworkURL, artwork != nil, let cached = colorCache[url] {
-            palette = cached
-            color = cached.first
-            if applyColor { pendingFlash = flashOnChange; applyCurrentColor() }
-            return
-        }
-        do {
-            let data = try await spotify.downloadImage(url)
-            guard track?.id == t.id else { return }
-            artwork = NSImage(data: data)
-            artworkURL = url
-            var extracted = colorCache[url]
-            if extracted == nil {
-                extracted = await Task.detached(priority: .utility) { ColorExtractor.extractPalette(from: data) }.value
-            }
-            let found = extracted ?? [.warmWhite]
-            if colorCache.count > 50 { colorCache.removeAll() }
-            colorCache[url] = found
-            palette = found
-            color = found.first
-            if applyColor { pendingFlash = flashOnChange; applyCurrentColor() }
-        } catch {
-            artwork = nil
-        }
+        guard let (image, found) = await prepareArtwork(url) else { artwork = nil; return }
+        guard track?.id == t.id else { return }
+        palette = found
+        color = found.first
+        if applyColor { pendingFlash = flashOnChange; applyCurrentColor() }   // bulb first, then UI
+        artwork = image
+        artworkURL = url
+    }
+
+    /// Cover image + palette for a URL, from the cache or downloaded and extracted once.
+    private func prepareArtwork(_ url: URL) async -> (NSImage?, [LightColor])? {
+        if let colors = colorCache[url], let image = imageCache[url] { return (image, colors) }
+        guard let data = try? await spotify.downloadImage(url) else { return nil }
+        let colors = await Task.detached(priority: .userInitiated) { ColorExtractor.extractPalette(from: data) }.value
+            ?? [.warmWhite]
+        let image = NSImage(data: data)
+        if colorCache.count > 50 { colorCache.removeAll() }
+        if imageCache.count > 6 { imageCache.removeAll() }
+        colorCache[url] = colors
+        imageCache[url] = image
+        return (image, colors)
     }
 
     // MARK: - Bulb output
@@ -436,11 +553,12 @@ final class AppState: ObservableObject {
         applyCurrentColor()
     }
 
-    /// Screen colour → what the bulb receives: calibrated hue, brightness capped by the slider.
+    /// Screen colour → what the bulb receives. Brightness is exactly the slider value (so 15 %
+    /// here is 15 % in the Tapo app); the hue is calibrated for that brightness.
     func bulbHSV(_ c: LightColor) -> [Int]? {
-        guard case let .hsv(h, s, v) = c else { return nil }
-        let bri = max(1, Int((maxBrightness * (0.6 + 0.4 * v)).rounded()))
-        let hue = Int(calibration.bulbHue(for: h).rounded()) % 360
+        guard case let .hsv(h, s, _) = c else { return nil }
+        let bri = min(100, max(1, Int(maxBrightness.rounded())))
+        let hue = Int(calibration.bulbHue(for: h, brightness: Double(bri)).rounded()) % 360
         let sat = Int((min(1, s * 1.1) * 100).rounded())
         return [hue, sat, bri]
     }
@@ -458,8 +576,9 @@ final class AppState: ObservableObject {
             cmd = "hsv:\(hsv):\(effect.rawValue):\(fadeEnabled):\(extra)"
             guard cmd != lastBulbCommand else { return }
             let fx = effect.rawValue, fade = fadeEnabled
+            let time = fadeDuration, rate = fadeSmoothness.stepsPerSecond
             Task { await bridge.setHSV(hue: hsv[0], saturation: hsv[1], brightness: hsv[2], fade: fade,
-                                       effect: fx, flash: flash, palette: extra) }
+                                       fadeTime: time, fadeRate: rate, effect: fx, flash: flash, palette: extra) }
         case .warmWhite:
             let bri = max(1, Int(min(50, maxBrightness).rounded()))
             cmd = "white:\(bri)"
@@ -471,11 +590,16 @@ final class AppState: ObservableObject {
 
     // MARK: - Live calibration
 
+    /// Brightness used to preview a calibration set on the bulb.
+    func calibrationBrightness(low: Bool) -> Int {
+        low ? Int(BulbCalibration.lowReference) : max(Int(BulbCalibration.normalFrom) + 15, Int(maxBrightness.rounded()))
+    }
+
     /// Shows a calibration anchor on the bulb right away (no fade, no effect).
-    func previewCalibration(anchor index: Int) {
+    func previewCalibration(anchor index: Int, low: Bool = false) {
         guard syncEnabled, BulbCalibration.anchors.indices.contains(index) else { return }
-        let hue = Int(calibration.bulbHue(for: BulbCalibration.anchors[index].hue).rounded()) % 360
-        let bri = max(1, Int(maxBrightness.rounded()))
+        let bri = calibrationBrightness(low: low)
+        let hue = Int(calibration.bulbHue(for: BulbCalibration.anchors[index].hue, brightness: Double(bri)).rounded()) % 360
         lastBulbCommand = nil
         Task { await bridge.setHSV(hue: hue, saturation: 100, brightness: bri, fade: false) }
     }
@@ -502,10 +626,12 @@ final class AppState: ObservableObject {
         })
         // The Spotify desktop app announces changes: poll right away instead of waiting.
         observers.append(DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] _ in
+            forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main) { [weak self] note in
+            let info = note.userInfo
+            let state = info?["Player State"] as? String, uri = info?["Track ID"] as? String
+            let title = info?["Name"] as? String, artist = info?["Artist"] as? String
             MainActor.assumeIsolated {
-                self?.lastSpotifyNotification = Date()
-                self?.restartPolling()
+                self?.spotifyAppChanged(state: state, uri: uri, title: title, artist: artist)
             }
         })
 

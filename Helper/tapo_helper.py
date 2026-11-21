@@ -16,7 +16,7 @@ Two ways to run it:
 
 Power notes: the process sleeps on stdin (no polling, no timers while idle), keeps one
 device session open, coalesces bursts of commands and never sends more than one colour
-change every MIN_INTERVAL seconds.
+change every MIN_INTERVAL seconds (newer colours replace queued ones).
 """
 from __future__ import annotations
 
@@ -38,9 +38,10 @@ except ImportError:  # pragma: no cover - reported to the app as a clear error
                       "message": "python-kasa non installato nel venv"}), flush=True)
     sys.exit(3)
 
-MIN_INTERVAL = 2.0      # seconds between two colour updates sent to the bulb
-FADE_STEPS = 4          # intermediate steps of the software fade (Tapo ignores transition)
-FADE_STEP_DELAY = 0.25  # seconds between fade steps
+MIN_INTERVAL = 0.25     # minimum seconds between two colour commands (bursts are coalesced)
+FADE_TIME = 1.0         # default duration of the software fade (Tapo ignores `transition`)
+FADE_RATE = 5.0         # default fade steps per second ("smoothness")
+MAX_FADE_RATE = 12.0
 CONNECT_TIMEOUT = 6
 BREATHE_PERIOD = 12.0   # seconds for one full "breathing" cycle
 BREATHE_STEPS = 6       # bulb commands per cycle (one every 2 s: lets Wi-Fi idle)
@@ -164,10 +165,21 @@ def fade_path(start: Optional[tuple], end: tuple, steps: int):
     pts = []
     for i in range(1, steps + 1):
         t = i / steps
+        t = t * t * (3 - 2 * t)          # ease in/out: softer start and end
         pts.append((int(round(h0 + dh * t)) % 360,
                     int(round(s0 + (s1 - s0) * t)),
                     int(round(v0 + (v1 - v0) * t))))
     return pts
+
+
+def fade_params(msg: dict) -> tuple:
+    """(duration s, steps/s) requested by the app, clamped to safe values."""
+    try:
+        duration = clamp(float(msg.get("fade_time", FADE_TIME)), 0, 10)
+        rate = clamp(float(msg.get("fade_rate", FADE_RATE)), 1, MAX_FADE_RATE)
+    except (TypeError, ValueError):
+        duration, rate = FADE_TIME, FADE_RATE
+    return duration, rate
 
 
 class Server:
@@ -255,20 +267,33 @@ class Server:
         if msg.get("flash") and was_on:
             await self.bulb.set_hsv(end[0], end[1], 100)   # short bright pulse on track change
             await asyncio.sleep(FLASH_TIME)
-        steps = FADE_STEPS if msg.get("fade", True) and was_on else 1
-        await self.fade_to(end, steps, interruptible=True)
+        duration, rate = fade_params(msg)
+        if not (msg.get("fade", True) and was_on):
+            duration = 0
+        await self.fade_to(end, duration, rate, stop=lambda: self.target is not None)
 
-    async def fade_to(self, end: tuple, steps: int, interruptible: bool) -> bool:
-        """Software fade (Tapo ignores `transition`). Returns False if interrupted."""
-        for i, (h, s, vv) in enumerate(fade_path(self.bulb.state, end, steps)):
-            if i:
-                if interruptible and self.target is not None:
-                    return False               # a newer colour arrived: stop fading here
-                if self.effect_stop.is_set():
-                    return False
-                await asyncio.sleep(FADE_STEP_DELAY)
-            await self.bulb.set_hsv(h, s, vv)
-        return True
+    async def fade_to(self, end: tuple, duration: float, rate: float, stop) -> bool:
+        """Software fade lasting `duration` s with about `rate` steps per second.
+
+        Points are scheduled on a clock: if the bulb answers slowly, late points are
+        skipped so the fade still ends on time. `stop()` -> True aborts (returns False).
+        """
+        steps = max(1, int(round(duration * rate)))
+        pts = fade_path(self.bulb.state, end, steps)
+        dt = duration / len(pts) if duration > 0 else 0
+        t0 = time.monotonic()
+        k = 0
+        while True:
+            await self.bulb.set_hsv(*pts[k])
+            if k == len(pts) - 1:
+                return True
+            nxt = min(len(pts) - 1, max(k + 1, int((time.monotonic() - t0) / dt) if dt else k + 1))
+            delay = t0 + nxt * dt - time.monotonic()
+            if delay > 0:
+                await asyncio.sleep(delay)
+            if stop():
+                return False               # a newer colour arrived / effect stopped
+            k = nxt
 
     # -- Optional effects. They run here, next to the bulb, so the Mac app stays asleep. --
 
@@ -315,7 +340,9 @@ class Server:
                 i = 0
                 while await self.pause(CYCLE_HOLD):
                     i = (i + 1) % len(palette)
-                    if not await self.fade_to(palette[i], FADE_STEPS, interruptible=False):
+                    duration, rate = fade_params(msg)
+                    if not await self.fade_to(palette[i], max(1.5, duration * 2), rate,
+                                              stop=self.effect_stop.is_set):
                         return
         except Exception as exc:  # noqa: BLE001
             self.emit(event="error", kind=classify(exc), message=str(exc) or type(exc).__name__)
@@ -348,6 +375,7 @@ async def cli_test(args) -> int:
             server.bulb = bulb
             h2 = (args.hue + 120) % 360
             msg = {"cmd": "hsv", "h": args.hue % 360, "s": args.sat, "v": args.bri, "fade": True,
+                   "fade_time": args.fade_time, "fade_rate": args.fade_rate,
                    "effect": args.effect, "flash": True,
                    "palette": [[args.hue % 360, args.sat, args.bri], [h2, args.sat, args.bri]]}
             await server.apply(msg)
@@ -388,6 +416,8 @@ def main() -> int:
     t.add_argument("--effect", choices=["none", "breathe", "cycle"], default="none",
                    help="prova un effetto (cycle alterna il colore con quello a +120°)")
     t.add_argument("--seconds", type=int, default=30, help="durata della prova effetto")
+    t.add_argument("--fade-time", type=float, default=FADE_TIME, help="durata dissolvenza (s)")
+    t.add_argument("--fade-rate", type=float, default=FADE_RATE, help="passi al secondo")
     t.add_argument("--debug", action="store_true", help="log dettagliato di python-kasa su stderr")
     args = p.parse_args()
     if args.mode == "test":

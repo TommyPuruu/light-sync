@@ -50,9 +50,12 @@ actor TapoBridge {
     }
 
     /// `palette` holds extra [h, s, v] colours for the "cycle" effect.
+    /// `fadeTime` is the transition length in seconds, `fadeRate` the steps per second.
     func setHSV(hue: Int, saturation: Int, brightness: Int, fade: Bool = true,
+                fadeTime: Double = 1, fadeRate: Double = 5,
                 effect: String = "none", flash: Bool = false, palette: [[Int]] = []) {
         send(["cmd": "hsv", "h": hue, "s": saturation, "v": brightness, "fade": fade,
+              "fade_time": fadeTime, "fade_rate": fadeRate,
               "effect": effect, "flash": flash, "palette": palette])
     }
 

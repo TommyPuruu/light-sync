@@ -50,6 +50,32 @@ struct SettingsView: View {
 
             section("Effetti", symbol: "sparkles") {
                 Toggle("Transizione morbida tra i colori", isOn: $state.fadeEnabled)
+                if state.fadeEnabled {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Label("Durata cambio colore", systemImage: "timer")
+                            Spacer()
+                            Text("\(state.fadeDuration.formatted(.number.precision(.fractionLength(1)))) s")
+                                .monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                        HStack(spacing: 6) {
+                            Image(systemName: "hare").foregroundStyle(.secondary).help("Veloce")
+                            Slider(value: $state.fadeDuration, in: 0.2...5, step: 0.1)
+                            Image(systemName: "tortoise").foregroundStyle(.secondary).help("Lento")
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Morbidezza", systemImage: "wand.and.rays").font(.callout)
+                        Picker("Morbidezza", selection: $state.fadeSmoothness) {
+                            ForEach(FadeSmoothness.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        Text("Più morbida = più passaggi intermedi al secondo.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Toggle("Lampo al cambio brano", isOn: $state.flashOnChange)
                 Picker("Effetto", selection: $state.effect) {
                     ForEach(LightEffect.allCases) { Text($0.label).tag($0) }
