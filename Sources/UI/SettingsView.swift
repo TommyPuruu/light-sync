@@ -38,9 +38,11 @@ struct SettingsView: View {
                     .keyboardShortcut(.defaultAction)
                     Spacer()
                     Button { state.installHelper() } label: {
-                        Label(state.isInstallingHelper ? "Installazione…" : (state.helperInstalled ? "Reinstalla Python" : "Installa Python"),
-                              systemImage: "arrow.down.circle")
+                        // Short label: this row sets the minimum width of the whole panel.
+                        Label(state.isInstallingHelper ? "Installo…" : "Python",
+                              systemImage: state.helperInstalled ? "arrow.clockwise.circle" : "arrow.down.circle")
                     }
+                    .help(state.helperInstalled ? "Reinstalla le dipendenze Python" : "Installa le dipendenze Python")
                     .disabled(state.isInstallingHelper)
                 }
                 .controlSize(.small)

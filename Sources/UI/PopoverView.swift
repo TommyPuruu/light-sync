@@ -16,8 +16,14 @@ struct PopoverView: View {
                 ControlsCard()
                 StatusCard()
             case .settings:
-                ScrollView { SettingsView(openCalibration: { page = .calibration }) }
-                    .frame(maxHeight: 520)
+                // No scroll bar: with a mouse attached macOS keeps it always visible and it
+                // takes ~15 pt from the content, which then no longer fit and got clipped.
+                ScrollView {
+                    SettingsView(openCalibration: { page = .calibration })
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollIndicators(.never)
+                .frame(maxHeight: 520)
             case .calibration:
                 CalibrationView(done: { page = .settings })
             }
