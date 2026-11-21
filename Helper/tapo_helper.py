@@ -43,11 +43,12 @@ FADE_TIME = 1.0         # default duration of the software fade (Tapo ignores `t
 FADE_RATE = 5.0         # default fade steps per second ("smoothness")
 MAX_FADE_RATE = 12.0
 CONNECT_TIMEOUT = 6
-BREATHE_PERIOD = 12.0   # seconds for one full "breathing" cycle
-BREATHE_STEPS = 6       # bulb commands per cycle (one every 2 s: lets Wi-Fi idle)
+BREATHE_PERIOD = 12.0   # default seconds for one full "breathing" cycle (app: 3-30 s)
+BREATHE_STEPS = 8       # bulb commands per cycle (sparse: lets Wi-Fi idle)
 BREATHE_DEPTH = 0.55    # brightness dips to 45% of the base value
-CYCLE_HOLD = 12.0       # seconds each palette colour is held in "cycle" mode
-FLASH_TIME = 0.35       # seconds of full brightness when the track changes
+CYCLE_HOLD = 12.0       # default seconds each palette colour is held in "cycle" mode (app: 2-60 s)
+FLASH_TIME = 0.35       # seconds of the bright pulse when the track changes
+FLASH_LEVEL = 1.0       # default pulse intensity: 1 = full brightness, 0.1 = barely brighter
 
 
 def log(msg: str) -> None:
@@ -172,6 +173,14 @@ def fade_path(start: Optional[tuple], end: tuple, steps: int):
     return pts
 
 
+def num(msg: dict, key: str, default: float, lo: float, hi: float) -> float:
+    """A numeric option from the app, clamped; falls back to the default if invalid."""
+    try:
+        return clamp(float(msg.get(key, default)), lo, hi)
+    except (TypeError, ValueError):
+        return default
+
+
 def fade_params(msg: dict) -> tuple:
     """(duration s, steps/s) requested by the app, clamped to safe values."""
     try:
@@ -265,7 +274,9 @@ class Server:
         end = (int(msg.get("h", 0)) % 360, int(clamp(msg.get("s", 100), 0, 100)), v)
         was_on = self.bulb.is_on
         if msg.get("flash") and was_on:
-            await self.bulb.set_hsv(end[0], end[1], 100)   # short bright pulse on track change
+            level = num(msg, "flash_level", FLASH_LEVEL, 0, 1)
+            peak = int(round(v + (100 - v) * level))
+            await self.bulb.set_hsv(end[0], end[1], max(peak, min(100, v + 5)))   # short pulse
             await asyncio.sleep(FLASH_TIME)
         duration, rate = fade_params(msg)
         if not (msg.get("fade", True) and was_on):
@@ -326,7 +337,7 @@ class Server:
         v = int(clamp(msg.get("v", 50), 1, 100))
         try:
             if effect == "breathe":
-                step = BREATHE_PERIOD / BREATHE_STEPS
+                step = num(msg, "breathe_period", BREATHE_PERIOD, 3, 30) / BREATHE_STEPS
                 i = 0
                 while await self.pause(step):
                     i += 1
@@ -338,10 +349,12 @@ class Server:
                 if len(palette) < 2:
                     return
                 i = 0
-                while await self.pause(CYCLE_HOLD):
+                hold = num(msg, "cycle_hold", CYCLE_HOLD, 2, 60)
+                duration, rate = fade_params(msg)
+                duration = min(max(1.5, duration * 2), hold * 0.75)   # the fade fits inside the hold
+                while await self.pause(hold):
                     i = (i + 1) % len(palette)
-                    duration, rate = fade_params(msg)
-                    if not await self.fade_to(palette[i], max(1.5, duration * 2), rate,
+                    if not await self.fade_to(palette[i], duration, rate,
                                               stop=self.effect_stop.is_set):
                         return
         except Exception as exc:  # noqa: BLE001
@@ -376,7 +389,8 @@ async def cli_test(args) -> int:
             h2 = (args.hue + 120) % 360
             msg = {"cmd": "hsv", "h": args.hue % 360, "s": args.sat, "v": args.bri, "fade": True,
                    "fade_time": args.fade_time, "fade_rate": args.fade_rate,
-                   "effect": args.effect, "flash": True,
+                   "effect": args.effect, "flash": True, "flash_level": args.flash_level,
+                   "breathe_period": args.breathe_period, "cycle_hold": args.cycle_hold,
                    "palette": [[args.hue % 360, args.sat, args.bri], [h2, args.sat, args.bri]]}
             await server.apply(msg)
             server.start_effect(msg)
@@ -418,6 +432,9 @@ def main() -> int:
     t.add_argument("--seconds", type=int, default=30, help="durata della prova effetto")
     t.add_argument("--fade-time", type=float, default=FADE_TIME, help="durata dissolvenza (s)")
     t.add_argument("--fade-rate", type=float, default=FADE_RATE, help="passi al secondo")
+    t.add_argument("--flash-level", type=float, default=FLASH_LEVEL, help="intensità lampo 0-1")
+    t.add_argument("--breathe-period", type=float, default=BREATHE_PERIOD, help="secondi per respiro")
+    t.add_argument("--cycle-hold", type=float, default=CYCLE_HOLD, help="secondi per colore")
     t.add_argument("--debug", action="store_true", help="log dettagliato di python-kasa su stderr")
     args = p.parse_args()
     if args.mode == "test":

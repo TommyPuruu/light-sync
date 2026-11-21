@@ -53,9 +53,11 @@ actor TapoBridge {
     /// `fadeTime` is the transition length in seconds, `fadeRate` the steps per second.
     func setHSV(hue: Int, saturation: Int, brightness: Int, fade: Bool = true,
                 fadeTime: Double = 1, fadeRate: Double = 5,
-                effect: String = "none", flash: Bool = false, palette: [[Int]] = []) {
+                effect: String = "none", flash: Bool = false, palette: [[Int]] = [],
+                flashLevel: Double = 1, breathePeriod: Double = 12, cycleHold: Double = 12) {
         send(["cmd": "hsv", "h": hue, "s": saturation, "v": brightness, "fade": fade,
-              "fade_time": fadeTime, "fade_rate": fadeRate,
+              "fade_time": fadeTime, "fade_rate": fadeRate, "flash_level": flashLevel,
+              "breathe_period": breathePeriod, "cycle_hold": cycleHold,
               "effect": effect, "flash": flash, "palette": palette])
     }
 

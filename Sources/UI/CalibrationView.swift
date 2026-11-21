@@ -23,13 +23,13 @@ struct CalibrationView: View {
 
             Picker("Luminosità", selection: $low) {
                 Text("Normale").tag(false)
-                Text("Bassa (\(Int(BulbCalibration.lowReference))%)").tag(true)
+                Text("Bassa (≤ \(Int(BulbCalibration.lowReference))%)").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .onChange(of: low) { _ in state.previewCalibration(anchor: selected, low: low) }
             Text(low
-                 ? "Sotto il \(Int(BulbCalibration.normalFrom))% i LED sfasano (l'arancione diventa rosso, il viola blu): questa correzione si somma gradualmente."
+                 ? "Vale da sola a \(Int(BulbCalibration.lowReference))% e sotto. Tra \(Int(BulbCalibration.lowReference)) e \(Int(BulbCalibration.normalFrom))% si mescola con quella normale. Anteprima al \(state.calibrationBrightness(low: true))%."
                  : "Usata dal \(Int(BulbCalibration.normalFrom))% di luminosità in su. Prova a \(state.calibrationBrightness(low: false))%.")
                 .font(.caption2).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

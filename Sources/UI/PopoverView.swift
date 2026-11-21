@@ -3,7 +3,9 @@ import SwiftUI
 struct PopoverView: View {
     @EnvironmentObject private var state: AppState
     enum Page { case main, settings, calibration }
-    @State private var page = Page.main
+    @State private var page: Page
+
+    init(startPage: Page = .main) { _page = State(initialValue: startPage) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

@@ -96,6 +96,12 @@ final class AppState: ObservableObject {
     @Published var fadeSmoothness: FadeSmoothness { didSet { defaults.set(fadeSmoothness.rawValue, forKey: "fadeSmoothness") } }
     @Published var effect: LightEffect { didSet { defaults.set(effect.rawValue, forKey: "effect"); reapply() } }
     @Published var flashOnChange: Bool { didSet { defaults.set(flashOnChange, forKey: "flashOnChange") } }
+    /// 0.1 = barely brighter than the colour, 1 = full brightness.
+    @Published var flashIntensity: Double { didSet { defaults.set(flashIntensity, forKey: "flashIntensity") } }
+    /// Seconds for one breath (in and out).
+    @Published var breathePeriod: Double { didSet { defaults.set(breathePeriod, forKey: "breathePeriod") } }
+    /// Seconds each cover colour stays on in the cycle effect.
+    @Published var cycleHold: Double { didSet { defaults.set(cycleHold, forKey: "cycleHold") } }
     @Published var calibration: BulbCalibration {
         didSet {
             defaults.set(calibration.offsets, forKey: "calibration")
@@ -119,6 +125,7 @@ final class AppState: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var eventsTask: Task<Void, Never>?
     private var brightnessDebounce: AnyCancellable?
+    private var effectSpeedDebounce: AnyCancellable?
     private var observers: [NSObjectProtocol] = []
     private let pathMonitor = NWPathMonitor()
     private var networkUp = true
@@ -152,6 +159,9 @@ final class AppState: ObservableObject {
         fadeSmoothness = FadeSmoothness(rawValue: d.string(forKey: "fadeSmoothness") ?? "") ?? .medium
         effect = LightEffect(rawValue: d.string(forKey: "effect") ?? "") ?? .none
         flashOnChange = d.bool(forKey: "flashOnChange")
+        flashIntensity = d.object(forKey: "flashIntensity") as? Double ?? 1
+        breathePeriod = d.object(forKey: "breathePeriod") as? Double ?? 12
+        cycleHold = d.object(forKey: "cycleHold") as? Double ?? 12
         calibration = BulbCalibration(offsets: d.array(forKey: "calibration") as? [Double] ?? [],
                                       lowOffsets: d.array(forKey: "calibrationLow") as? [Double] ?? [])
         clientID = d.string(forKey: "clientID") ?? ""
@@ -169,7 +179,15 @@ final class AppState: ObservableObject {
             .debounce(for: .milliseconds(600), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.applyCurrentColor() }
 
-        if syncEnabled { startSync() }
+        // Restart a running effect with its new speed once the slider settles.
+        effectSpeedDebounce = $breathePeriod.combineLatest($cycleHold).dropFirst()
+            .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.effect != .none else { return }
+                self.reapply()
+            }
+
+        if syncEnabled, !CommandLine.arguments.contains("--snapshot") { startSync() }
     }
 
     // MARK: - Public actions
@@ -573,12 +591,15 @@ final class AppState: ObservableObject {
             let extra = effect == .cycle ? palette.compactMap(bulbHSV) : []
             let flash = pendingFlash
             pendingFlash = false
-            cmd = "hsv:\(hsv):\(effect.rawValue):\(fadeEnabled):\(extra)"
+            let speed = effect == .breathe ? breathePeriod : effect == .cycle ? cycleHold : 0
+            cmd = "hsv:\(hsv):\(effect.rawValue):\(speed):\(fadeEnabled):\(extra)"
             guard cmd != lastBulbCommand else { return }
             let fx = effect.rawValue, fade = fadeEnabled
             let time = fadeDuration, rate = fadeSmoothness.stepsPerSecond
+            let flashLevel = flashIntensity, breathe = breathePeriod, hold = cycleHold
             Task { await bridge.setHSV(hue: hsv[0], saturation: hsv[1], brightness: hsv[2], fade: fade,
-                                       fadeTime: time, fadeRate: rate, effect: fx, flash: flash, palette: extra) }
+                                       fadeTime: time, fadeRate: rate, effect: fx, flash: flash, palette: extra,
+                                       flashLevel: flashLevel, breathePeriod: breathe, cycleHold: hold) }
         case .warmWhite:
             let bri = max(1, Int(min(50, maxBrightness).rounded()))
             cmd = "white:\(bri)"
@@ -592,7 +613,8 @@ final class AppState: ObservableObject {
 
     /// Brightness used to preview a calibration set on the bulb.
     func calibrationBrightness(low: Bool) -> Int {
-        low ? Int(BulbCalibration.lowReference) : max(Int(BulbCalibration.normalFrom) + 15, Int(maxBrightness.rounded()))
+        // Low set: preview at the user's own brightness when it is already ≤ 5 %.
+        low ? min(Int(BulbCalibration.lowReference), max(1, Int(maxBrightness.rounded()))) : max(Int(BulbCalibration.normalFrom) + 15, Int(maxBrightness.rounded()))
     }
 
     /// Shows a calibration anchor on the bulb right away (no fade, no effect).

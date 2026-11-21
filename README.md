@@ -158,11 +158,16 @@ Si trovano in ⚙︎ → **Effetti**. Il selettore dell'effetto c'è anche nel p
 | Transizione morbida | passa da un colore all'altro con una curva morbida | attiva |
 | Durata cambio colore | da 0,2 s (quasi istantaneo) a 5 s (lentissimo) | 1,0 s |
 | Morbidezza | passaggi intermedi al secondo: Bassa 3, Media 5, Alta 8, Massima 12. Se la lampadina risponde lenta, i passaggi in ritardo vengono saltati e la durata resta quella scelta | Media |
-| Lampo al cambio brano | un breve lampo a piena luminosità quando cambia il brano | spento |
-| Effetto **Respiro** | la luminosità sale e scende lentamente (ciclo di 10 s) | — |
-| Effetto **Ciclo colori copertina** | alterna fino a 3 colori della copertina, ognuno per 12 s | — |
+| Lampo al cambio brano | un breve lampo più luminoso quando cambia il brano | spento |
+| Intensità lampo | dal 10% (appena più luminoso del colore) al 100% (piena luminosità) | 100% |
+| Effetto **Respiro** | la luminosità sale e scende lentamente | — |
+| Velocità respiro | durata di un respiro completo, da 3 s (veloce) a 30 s (lentissimo) | 12 s |
+| Effetto **Ciclo colori copertina** | alterna fino a 3 colori della copertina | — |
+| Velocità ciclo colori | per quanto resta acceso ogni colore, da 2 s a 60 s | 12 s |
 
-Gli effetti girano nell'helper, vicino alla lampadina, quindi l'app sul Mac non si risveglia per animarli. In pausa, con "Lascia l'ultimo colore", l'effetto si ferma e resta il colore fisso. Per vedere un effetto da riga di comando aggiungi al test `--effect breathe` oppure `--effect cycle --seconds 30`.
+Gli effetti girano nell'helper, vicino alla lampadina, quindi l'app sul Mac non si risveglia per animarli. In pausa, con "Lascia l'ultimo colore", l'effetto si ferma e resta il colore fisso. Per vedere un effetto da riga di comando aggiungi al test `--effect breathe` oppure `--effect cycle --seconds 30`. Puoi regolarlo con `--breathe-period 6`, `--cycle-hold 4` e `--flash-level 0.4`.
+
+Le regolazioni compaiono sotto l'opzione a cui si riferiscono: l'intensità solo con il lampo attivo, la velocità solo per l'effetto scelto. Gli effetti che stanno girando ripartono subito con la nuova velocità.
 
 ## Calibrazione colori
 

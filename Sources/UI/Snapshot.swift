@@ -10,6 +10,14 @@ enum Snapshot {
         let state = AppState()
         write(PopoverView().environmentObject(state), "\(dir)/popover.png")
         write(SettingsView().environmentObject(state).padding(14).frame(width: 330), "\(dir)/settings.png")
+        // Worst case for width: every optional row visible, inside the real popover.
+        state.flashOnChange = true
+        state.fadeEnabled = true
+        for fx in LightEffect.allCases {
+            state.effect = fx
+            write(PopoverView(startPage: .settings).environmentObject(state), "\(dir)/popover-settings-\(fx.rawValue).png")
+            write(SettingsView().environmentObject(state).padding(14).frame(width: 330), "\(dir)/settings-\(fx.rawValue).png")
+        }
         write(CalibrationView(done: {}).environmentObject(state).padding(14).frame(width: 330), "\(dir)/calibration.png")
     }
 

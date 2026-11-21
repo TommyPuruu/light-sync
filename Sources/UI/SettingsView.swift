@@ -61,7 +61,7 @@ struct SettingsView: View {
                         .font(.callout)
                         HStack(spacing: 6) {
                             Image(systemName: "hare").foregroundStyle(.secondary).help("Veloce")
-                            Slider(value: $state.fadeDuration, in: 0.2...5, step: 0.1)
+                            Slider(value: stepped($state.fadeDuration, 0.1), in: 0.2...5)
                             Image(systemName: "tortoise").foregroundStyle(.secondary).help("Lento")
                         }
                     }
@@ -77,8 +77,29 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Lampo al cambio brano", isOn: $state.flashOnChange)
+                if state.flashOnChange {
+                    tuning("Intensità lampo", symbol: "bolt.fill",
+                           value: "\(Int((state.flashIntensity * 100).rounded()))%",
+                           low: "sun.min", high: "sun.max") {
+                        Slider(value: stepped($state.flashIntensity, 0.05), in: 0.1...1)
+                    }
+                }
                 Picker("Effetto", selection: $state.effect) {
                     ForEach(LightEffect.allCases) { Text($0.label).tag($0) }
+                }
+                if state.effect == .breathe {
+                    tuning("Velocità respiro", symbol: "wind",
+                           value: "un respiro ogni \(Int(state.breathePeriod.rounded())) s",
+                           low: "hare", high: "tortoise") {
+                        Slider(value: stepped($state.breathePeriod, 1), in: 3...30)
+                    }
+                }
+                if state.effect == .cycle {
+                    tuning("Velocità ciclo colori", symbol: "arrow.triangle.2.circlepath",
+                           value: "cambia ogni \(Int(state.cycleHold.rounded())) s",
+                           low: "hare", high: "tortoise") {
+                        Slider(value: stepped($state.cycleHold, 1), in: 2...60)
+                    }
                 }
                 Button(action: openCalibration) { Label("Calibra colori…", systemImage: "slider.horizontal.3") }
                     .controlSize(.small)
@@ -94,6 +115,34 @@ struct SettingsView: View {
         .onAppear {
             // Never load the secret into the UI: show a fixed placeholder if one is stored.
             password = state.tapoPassword.isEmpty ? "" : Self.placeholder
+        }
+    }
+
+    /// Rounds slider values without `Slider(step:)`, whose tick marks make the slider
+    /// wider than the popover (the panel then grew and clipped its sides).
+    private func stepped(_ value: Binding<Double>, _ step: Double) -> Binding<Double> {
+        Binding(get: { value.wrappedValue },
+                set: { new in
+                    let r = (new / step).rounded() * step
+                    if abs(r - value.wrappedValue) > step / 2 { value.wrappedValue = r }
+                })
+    }
+
+    /// A labelled slider row: title and current value on top, SF Symbols at both ends.
+    private func tuning(_ title: String, symbol: String, value: String, low: String, high: String,
+                        @ViewBuilder slider: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(title, systemImage: symbol)
+                Spacer()
+                Text(value).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            HStack(spacing: 6) {
+                Image(systemName: low).foregroundStyle(.secondary)
+                slider()
+                Image(systemName: high).foregroundStyle(.secondary)
+            }
         }
     }
 
