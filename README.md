@@ -124,7 +124,7 @@ build/Build/Products/Debug/TapoTune.app/Contents/MacOS/TapoTune --extract copert
 
 ### Icona dell'app
 
-L'icona è disegnata da `Tools/make_icon.swift` con CoreGraphics: è un disegno originale, perché la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per rigenerarla:
+L'icona (cornice nera, schermo viola, vinile e lampadina) è disegnata da `Tools/make_icon.swift` con CoreGraphics: è un disegno originale, perché la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per rigenerarla:
 
 ```bash
 swift Tools/make_icon.swift Sources/Assets.xcassets/AppIcon.appiconset
