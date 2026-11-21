@@ -7,6 +7,11 @@ struct PopoverView: View {
 
     init(startPage: Page = .main) { _page = State(initialValue: startPage) }
 
+    static let margin: CGFloat = 14
+    static let contentWidth: CGFloat = 330 - 2 * margin
+    /// Fits the smallest built-in displays with the menu bar and Dock visible.
+    static let settingsHeight: CGFloat = 480
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
@@ -16,20 +21,23 @@ struct PopoverView: View {
                 ControlsCard()
                 StatusCard()
             case .settings:
-                // No scroll bar: with a mouse attached macOS keeps it always visible and it
-                // takes ~15 pt from the content, which then no longer fit and got clipped.
+                // The scroll view needs a definite size: with a flexible one, MenuBarExtra laid
+                // it out as wide as the window (content shifted left and clipped) and did not
+                // grow the window when this page opened. No scroll bar: with a mouse attached
+                // it is always visible and would take ~15 pt from the content.
                 ScrollView {
                     SettingsView(openCalibration: { page = .calibration })
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(width: Self.contentWidth)
                 }
                 .scrollIndicators(.never)
-                .frame(maxHeight: 520)
+                .frame(width: Self.contentWidth, height: Self.settingsHeight)
             case .calibration:
                 CalibrationView(done: { page = .settings })
             }
         }
-        .padding(14)
-        .frame(width: 330)
+        .frame(width: Self.contentWidth)
+        .padding(Self.margin)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var header: some View {

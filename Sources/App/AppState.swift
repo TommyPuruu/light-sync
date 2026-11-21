@@ -36,7 +36,7 @@ enum FadeSmoothness: String, CaseIterable, Identifiable, Sendable {
         case .low: "Bassa"
         case .medium: "Media"
         case .high: "Alta"
-        case .max: "Massima"
+        case .max: "Max"
         }
     }
     var stepsPerSecond: Double {

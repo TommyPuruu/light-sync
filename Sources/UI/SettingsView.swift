@@ -74,6 +74,10 @@ struct SettingsView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        // Live NSSegmentedControl does not shrink below its labels' width:
+                        // short labels + small size keep it well inside the 282 pt column.
+                        .controlSize(.small)
+                        .fixedSize()
                         Text("Più morbida = più passaggi intermedi al secondo.")
                             .font(.caption).foregroundStyle(.secondary)
                     }

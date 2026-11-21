@@ -157,7 +157,7 @@ Si trovano in ⚙︎ → **Effetti**. Il selettore dell'effetto c'è anche nel p
 |---|---|---|
 | Transizione morbida | passa da un colore all'altro con una curva morbida | attiva |
 | Durata cambio colore | da 0,2 s (quasi istantaneo) a 5 s (lentissimo) | 1,0 s |
-| Morbidezza | passaggi intermedi al secondo: Bassa 3, Media 5, Alta 8, Massima 12. Se la lampadina risponde lenta, i passaggi in ritardo vengono saltati e la durata resta quella scelta | Media |
+| Morbidezza | passaggi intermedi al secondo: Bassa 3, Media 5, Alta 8, Max 12. Se la lampadina risponde lenta, i passaggi in ritardo vengono saltati e la durata resta quella scelta | Media |
 | Lampo al cambio brano | un breve lampo più luminoso quando cambia il brano | spento |
 | Intensità lampo | dal 10% (appena più luminoso del colore) al 100% (piena luminosità) | 100% |
 | Effetto **Respiro** | la luminosità sale e scende lentamente | — |
