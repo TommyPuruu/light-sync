@@ -5,9 +5,12 @@ import Security
 enum Keychain {
     private static let service = "app.tapotune.TapoTune"
 
-    enum Account: String {
-        case spotifyTokens = "spotify.tokens"
-        case tapoPassword = "tapo.password"
+    struct Account: Sendable {
+        let rawValue: String
+        static let spotifyTokens = Account(rawValue: "spotify.tokens")
+        static let tapoPassword = Account(rawValue: "tapo.password")
+        /// Password of the Tapo account a single bulb uses, when it differs from the main one.
+        static func tapoPassword(bulb id: String) -> Account { Account(rawValue: "tapo.password.\(id)") }
     }
 
     static func data(for account: Account) -> Data? {

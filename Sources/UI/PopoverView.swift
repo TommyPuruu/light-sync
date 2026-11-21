@@ -53,13 +53,13 @@ struct PopoverView: View {
                 IconButton(symbol: "arrow.clockwise", help: "Aggiorna e applica le modifiche") { state.refresh() }
                 IconButton(symbol: "gearshape", help: "Impostazioni") { page = .settings }
             }
-            IconButton(symbol: "power", help: "Esci da TapoTune") { NSApp.terminate(nil) }
+            IconButton(symbol: "power", help: "Esci da Light Sync") { NSApp.terminate(nil) }
         }
     }
 
     private var title: String {
         switch page {
-        case .main: "TapoTune"
+        case .main: "Light Sync"
         case .settings: "Impostazioni"
         case .calibration: "Calibrazione colori"
         }
@@ -72,7 +72,7 @@ private struct NowPlayingCard: View {
     @EnvironmentObject private var state: AppState
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             artwork
             VStack(alignment: .leading, spacing: 3) {
                 Text(state.track?.title ?? "Nessun brano")
@@ -80,11 +80,11 @@ private struct NowPlayingCard: View {
                 Text(state.track?.artist ?? "Avvia la musica su Spotify")
                     .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
-                colorChip
+                ColorDetails()
             }
             Spacer(minLength: 0)
         }
-        .frame(height: 76)
+        .frame(height: 96)
         .card()
     }
 
@@ -99,28 +99,82 @@ private struct NowPlayingCard: View {
                 }
             }
         }
-        .frame(width: 76, height: 76)
+        .frame(width: 96, height: 96)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.primary.opacity(0.08)))
     }
 
-    private var colorChip: some View {
-        HStack(spacing: 5) {
-            Image(systemName: state.color == nil ? "lightbulb" : "lightbulb.fill")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(state.color.map { Color(nsColor: $0.nsColor) } ?? Color.secondary)
-            Text(colorLabel).font(.system(size: 11)).foregroundStyle(.secondary)
+}
+
+/// The colour being shown: swatch, HEX (copyable), RGB, and what the bulb actually receives.
+private struct ColorDetails: View {
+    @EnvironmentObject private var state: AppState
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(state.color.map { Color(nsColor: $0.nsColor) } ?? Color.primary.opacity(0.1))
+                    .frame(width: 14, height: 14)
+                    .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(Color.primary.opacity(0.15)))
+                Text(hex).font(srgb == nil ? .system(size: 11) : .system(size: 11, weight: .semibold).monospaced())
+                    .foregroundStyle(srgb == nil ? .secondary : .primary)
+                if state.color != nil {
+                    Button { copy() } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10))
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Copia il codice HEX")
+                }
+            }
+            Text(rgb).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
+            Label(bulbText, systemImage: "lightbulb.fill")
+                .font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
+                .labelStyle(CompactLabel())
+                .help("Valori inviati alla lampadina: tonalità calibrata · saturazione · luminosità")
         }
-        .padding(.horizontal, 8).padding(.vertical, 3)
-        .background(Capsule().fill(Color.primary.opacity(0.06)))
+        .lineLimit(1)
     }
 
-    private var colorLabel: String {
+    private var srgb: (r: Int, g: Int, b: Int)? {
+        guard let c = state.color?.nsColor.usingColorSpace(.sRGB) else { return nil }
+        return (Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()),
+                Int((c.blueComponent * 255).rounded()))
+    }
+
+    private var hex: String {
+        guard let c = srgb else { return "Nessun colore" }
+        return String(format: "#%02X%02X%02X", c.r, c.g, c.b)
+    }
+
+    private var rgb: String {
+        guard let c = srgb else { return "RGB –" }
+        return "RGB \(c.r) · \(c.g) · \(c.b)"
+    }
+
+    private var bulbText: String {
         switch state.color {
-        case let .hsv(h, s, _)?: "\(Int(h))° · \(Int(s * 100))%"
-        case .warmWhite?: "Bianco caldo"
-        case nil: "Nessun colore"
+        case let c? where state.bulbHSV(c) != nil:
+            let v = state.bulbHSV(c)!
+            return "H \(v[0])° · S \(v[1])% · L \(v[2])%"
+        case .warmWhite?: return "Bianco caldo 2700 K · \(Int(min(50, state.maxBrightness)))%"
+        default: return "Lampada –"
         }
+    }
+
+    private func copy() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(hex, forType: .string)
+        copied = true
+        Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
+    }
+}
+
+/// Icon + text with a tight gap, for small caption rows.
+private struct CompactLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) { configuration.icon.font(.system(size: 9)); configuration.title }
     }
 }
 
@@ -164,7 +218,8 @@ private struct StatusCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             StatusRow(symbol: "music.note", title: "Spotify", status: state.spotifyStatus)
-            StatusRow(symbol: "lightbulb", title: "Lampadina", status: state.bulbStatus)
+            StatusRow(symbol: state.bulbs.count > 1 ? "lightbulb.2" : "lightbulb",
+                      title: state.bulbs.count > 1 ? "Lampadine" : "Lampadina", status: state.bulbStatus)
             if !state.isLoggedIn || !state.helperInstalled {
                 HStack {
                     if !state.isLoggedIn {
@@ -201,11 +256,15 @@ struct StatusRow: View {
             Spacer(minLength: 6)
             Text(status.text).font(.system(size: 12)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing).lineLimit(2)
-            stateIcon
+            StatusIcon(status: status)
         }
     }
+}
 
-    @ViewBuilder private var stateIcon: some View {
+struct StatusIcon: View {
+    let status: ConnectionStatus
+
+    var body: some View {
         switch status {
         case .off: Image(systemName: "minus.circle").foregroundStyle(.tertiary)
         case .connecting: Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)

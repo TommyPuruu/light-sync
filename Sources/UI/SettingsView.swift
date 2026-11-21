@@ -26,8 +26,7 @@ struct SettingsView: View {
                 .controlSize(.small)
             }
 
-            section("Lampadina Tapo", symbol: "lightbulb") {
-                TextField("IP (es. 192.168.1.71)", text: $state.bulbIP).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            section("Account Tapo", symbol: "person.crop.circle") {
                 TextField("Email account Tapo", text: $state.tapoEmail).textFieldStyle(.roundedBorder).autocorrectionDisabled()
                 SecureField("Password Tapo", text: $password).textFieldStyle(.roundedBorder)
                 HStack {
@@ -48,6 +47,34 @@ struct SettingsView: View {
                 .controlSize(.small)
                 Label("La password è salvata nel Portachiavi", systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+
+            section("Lampadine", symbol: "lightbulb.2") {
+                if state.bulbs.isEmpty {
+                    Text("Nessuna lampadina. Cercale in rete o aggiungine una con il suo IP.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach($state.bulbs) { $bulb in
+                    BulbRow(bulb: $bulb)
+                    if bulb.id != state.bulbs.last?.id { Divider() }
+                }
+                HStack {
+                    Button { state.discoverBulbs() } label: {
+                        Label(state.isDiscovering ? "Ricerca…" : "Cerca in rete",
+                              systemImage: "antenna.radiowaves.left.and.right")
+                    }
+                    .disabled(state.isDiscovering || !state.helperInstalled)
+                    .help(state.helperInstalled ? "Trova le lampadine Tapo nella rete locale"
+                                                : "Installa prima le dipendenze Python")
+                    Spacer()
+                    Button { state.addBulb() } label: { Label("Aggiungi", systemImage: "plus") }
+                }
+                .controlSize(.small)
+                if !state.discovered.isEmpty { discoveredList }
+                Text("Spunta le lampadine da usare: si accendono tutte insieme con il colore della copertina.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             section("Effetti", symbol: "sparkles") {
@@ -81,6 +108,10 @@ struct SettingsView: View {
                         Text("Più morbida = più passaggi intermedi al secondo.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                }
+                if state.bulbs.count > 1 {
+                    Toggle("Colori diversi per ogni lampadina", isOn: $state.spreadColors)
+                        .help("Ogni lampadina prende un colore diverso della copertina")
                 }
                 Toggle("Lampo al cambio brano", isOn: $state.flashOnChange)
                 if state.flashOnChange {
@@ -124,6 +155,42 @@ struct SettingsView: View {
         }
     }
 
+    /// Bulbs found by "Cerca in rete", with who owns them and a button to add them.
+    private var discoveredList: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Trovate in rete").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(state.discovered) { found in
+                HStack(spacing: 6) {
+                    Image(systemName: "lightbulb").foregroundStyle(.secondary).frame(width: 16)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(found.host).font(.callout.monospacedDigit())
+                        Text(ownerText(found)).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if state.bulbs.contains(where: { $0.host == found.host }) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help("Già aggiunta")
+                    } else {
+                        Button { state.addBulb(host: found.host, model: found.model) } label: {
+                            Image(systemName: "plus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Aggiungi \(found.host)")
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+    }
+
+    private func ownerText(_ found: DiscoveredBulb) -> String {
+        switch state.isOwnedByMainAccount(found) {
+        case true?: "\(found.model) · del tuo account"
+        case false?: "\(found.model) · di un altro account"
+        case nil: found.model
+        }
+    }
+
     /// Rounds slider values without `Slider(step:)`, whose tick marks make the slider
     /// wider than the popover (the panel then grew and clipped its sides).
     private func stepped(_ value: Binding<Double>, _ step: Double) -> Binding<Double> {
@@ -158,5 +225,74 @@ struct SettingsView: View {
             content()
         }
         .card()
+    }
+}
+
+/// One bulb in the list: checkbox to use it, name/IP, live status, details on demand.
+private struct BulbRow: View {
+    @EnvironmentObject private var state: AppState
+    @Binding var bulb: BulbEntry
+    @State private var expanded = false
+    @State private var password = ""
+    private static let placeholder = String(repeating: "•", count: 8)
+
+    private var status: ConnectionStatus { state.bulbStates[bulb.id] ?? .off }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Toggle("", isOn: $bulb.enabled).labelsHidden().toggleStyle(.checkbox)
+                    .help(bulb.enabled ? "Usata: togli la spunta per escluderla" : "Esclusa: spunta per usarla")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(bulb.name.isEmpty ? "Senza nome" : bulb.name).font(.callout).lineLimit(1)
+                    Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+                }
+                Spacer(minLength: 4)
+                StatusIcon(status: bulb.enabled ? status : .off).help(status.text)
+                Button { expanded.toggle() } label: {
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.borderless)
+                .help(expanded ? "Chiudi" : "Modifica")
+            }
+            if expanded { details }
+        }
+        .onChange(of: bulb.enabled) { _ in state.reconnectBulb() }
+        .onAppear { password = state.bulbPassword(bulb.id).isEmpty ? "" : Self.placeholder }
+    }
+
+    private var subtitle: String {
+        let ip = bulb.host.isEmpty ? "IP mancante" : bulb.host
+        guard bulb.enabled else { return "\(ip) · esclusa" }
+        switch status {
+        case .error(let m), .warning(let m): return "\(ip) · \(m)"
+        default: return ip
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("Nome", text: $bulb.name).textFieldStyle(.roundedBorder)
+            TextField("IP (es. 192.168.1.71)", text: $bulb.host).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            Toggle("Usa un altro account Tapo", isOn: $bulb.ownAccount)
+                .help("Per lampadine registrate su un account diverso da quello principale")
+            if bulb.ownAccount {
+                TextField("Email di quell'account", text: $bulb.email).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                SecureField("Password di quell'account", text: $password).textFieldStyle(.roundedBorder)
+            }
+            HStack {
+                Button(role: .destructive) { state.removeBulb(bulb.id) } label: {
+                    Label("Rimuovi", systemImage: "trash")
+                }
+                Spacer()
+                Button {
+                    if bulb.ownAccount, password != Self.placeholder { state.setBulbPassword(password, for: bulb.id) }
+                    state.reconnectBulb()
+                    expanded = false
+                } label: { Label("Salva e connetti", systemImage: "link") }
+            }
+            .controlSize(.small)
+        }
+        .padding(.leading, 24)
     }
 }

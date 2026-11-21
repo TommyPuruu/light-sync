@@ -247,7 +247,8 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.tapotune.TapoTune;
-				PRODUCT_NAME = TapoTune;
+				PRODUCT_MODULE_NAME = TapoTune;
+				PRODUCT_NAME = "Light Sync";
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -326,7 +327,8 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.tapotune.TapoTune;
-				PRODUCT_NAME = TapoTune;
+				PRODUCT_MODULE_NAME = TapoTune;
+				PRODUCT_NAME = "Light Sync";
 				SDKROOT = macosx;
 			};
 			name = Debug;

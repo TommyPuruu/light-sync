@@ -29,13 +29,18 @@ targets:
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: TapoTune
+        CFBundleDisplayName: Light Sync
+        CFBundleName: Light Sync
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.music
-        NSLocalNetworkUsageDescription: "TapoTune comunica con la lampadina Tapo nella tua rete locale."
+        NSLocalNetworkUsageDescription: "Light Sync comunica con le lampadine Tapo nella tua rete locale."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.tapotune.TapoTune
-        PRODUCT_NAME: TapoTune
+        # Shown name is "Light Sync"; the bundle ID, URL scheme (tapotune://), Keychain
+        # service and module name stay TapoTune so settings, passwords and the Spotify
+        # login survive the rename.
+        PRODUCT_NAME: Light Sync
+        PRODUCT_MODULE_NAME: TapoTune
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_APP_SANDBOX: NO

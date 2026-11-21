@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CryptoKit
 import Network
 import ServiceManagement
 
@@ -63,6 +64,18 @@ enum ConnectionStatus: Equatable {
     }
 }
 
+/// One bulb in the user's list. Its password (only when it uses its own Tapo account)
+/// lives in the Keychain under `Keychain.Account.tapoPassword(bulb:)`.
+struct BulbEntry: Codable, Identifiable, Equatable, Sendable {
+    var id = UUID().uuidString
+    var name: String
+    var host: String
+    var enabled = true
+    /// Bulbs registered to another Tapo account (e.g. a family member's) use their own login.
+    var ownAccount = false
+    var email = ""
+}
+
 /// Central state + the polling loop. Everything here runs on the main actor; the
 /// network work happens in `SpotifyClient` / `TapoBridge` actors.
 @MainActor
@@ -109,7 +122,15 @@ final class AppState: ObservableObject {
         }
     }
     @Published var clientID: String { didSet { defaults.set(clientID, forKey: "clientID") } }
-    @Published var bulbIP: String { didSet { defaults.set(bulbIP, forKey: "bulbIP") } }
+    @Published var bulbs: [BulbEntry] {
+        didSet { if let data = try? JSONEncoder().encode(bulbs) { defaults.set(data, forKey: "bulbs") } }
+    }
+    /// Per-bulb connection state, keyed by `BulbEntry.id`.
+    @Published private(set) var bulbStates: [String: ConnectionStatus] = [:]
+    /// With several bulbs: each one takes a different colour of the cover.
+    @Published var spreadColors: Bool { didSet { defaults.set(spreadColors, forKey: "spreadColors"); reapply() } }
+    @Published private(set) var discovered: [DiscoveredBulb] = []
+    @Published private(set) var isDiscovering = false
     @Published var tapoEmail: String { didSet { defaults.set(tapoEmail, forKey: "tapoEmail") } }
     @Published var launchAtLogin: Bool {
         didSet {
@@ -165,7 +186,14 @@ final class AppState: ObservableObject {
         calibration = BulbCalibration(offsets: d.array(forKey: "calibration") as? [Double] ?? [],
                                       lowOffsets: d.array(forKey: "calibrationLow") as? [Double] ?? [])
         clientID = d.string(forKey: "clientID") ?? ""
-        bulbIP = d.string(forKey: "bulbIP") ?? ""
+        if let data = d.data(forKey: "bulbs"), let list = try? JSONDecoder().decode([BulbEntry].self, from: data) {
+            bulbs = list
+        } else if let ip = d.string(forKey: "bulbIP"), !ip.isEmpty {
+            bulbs = [BulbEntry(name: "Lampadina 1", host: ip)]   // single-bulb settings from older versions
+        } else {
+            bulbs = []
+        }
+        spreadColors = d.bool(forKey: "spreadColors")
         tapoEmail = d.string(forKey: "tapoEmail") ?? ""
         launchAtLogin = SMAppService.mainApp.status == .enabled
         spotify = SpotifyClient(clientID: d.string(forKey: "clientID") ?? "")
@@ -272,17 +300,114 @@ final class AppState: ObservableObject {
         pollTask?.cancel(); pollTask = nil
         Task { await bridge.stop() }   // no helper process while sync is off
         bulbStatus = .off
+        bulbStates = [:]
         spotifyStatus = isLoggedIn ? .ok("Connesso (sincronizzazione spenta)") : .off
         lastBulbCommand = nil
     }
 
     private func connectBulb() async {
-        let cfg = TapoConfig(host: bulbIP.trimmingCharacters(in: .whitespaces), username: tapoEmail, password: tapoPassword)
-        guard cfg.isComplete else { bulbStatus = .warning("Configura IP, email e password Tapo"); return }
         guard HelperInstaller.isInstalled else { bulbStatus = .warning("Installa le dipendenze Python"); return }
+        var states: [String: ConnectionStatus] = [:]
+        var configs: [TapoConfig] = []
+        for b in bulbs {
+            guard b.enabled else { states[b.id] = .off; continue }
+            let cfg = TapoConfig(id: b.id, host: b.host.trimmingCharacters(in: .whitespaces),
+                                 username: b.ownAccount ? b.email : tapoEmail,
+                                 password: b.ownAccount ? bulbPassword(b.id) : tapoPassword)
+            guard !cfg.host.isEmpty else { states[b.id] = .warning("Manca l'indirizzo IP"); continue }
+            guard cfg.isComplete else { states[b.id] = .warning("Mancano email o password Tapo"); continue }
+            states[b.id] = .connecting
+            configs.append(cfg)
+        }
+        bulbStates = states
+        guard !configs.isEmpty else {
+            bulbStatus = bulbs.isEmpty ? .warning("Aggiungi una lampadina nelle impostazioni") : summary()
+            if bulbs.contains(where: \.enabled) == false { await bridge.stop() }
+            return
+        }
         bulbStatus = .connecting
-        do { try await bridge.start(config: cfg) }
+        do { try await bridge.start(bulbs: configs) }
         catch { bulbStatus = .error(error.localizedDescription) }
+    }
+
+    // MARK: - Bulb list
+
+    func bulbPassword(_ id: String) -> String { Keychain.string(for: .tapoPassword(bulb: id)) ?? "" }
+
+    func setBulbPassword(_ value: String, for id: String) {
+        Keychain.setString(value, for: .tapoPassword(bulb: id))
+        objectWillChange.send()
+    }
+
+    func addBulb(host: String = "", model: String? = nil) {
+        guard host.isEmpty || !bulbs.contains(where: { $0.host == host }) else { return }
+        let name = model.map { "\($0) \(host.split(separator: ".").last ?? "")" } ?? "Lampadina \(bulbs.count + 1)"
+        bulbs.append(BulbEntry(name: name, host: host))
+    }
+
+    func removeBulb(_ id: String) {
+        bulbs.removeAll { $0.id == id }
+        Keychain.setString(nil, for: .tapoPassword(bulb: id))
+        reconnectBulb()
+    }
+
+    var enabledBulbCount: Int { bulbs.filter(\.enabled).count }
+
+    /// Owner hash a TPAP bulb announces, compared with the main account's email.
+    func isOwnedByMainAccount(_ bulb: DiscoveredBulb) -> Bool? {
+        guard let owner = bulb.ownerHash, !tapoEmail.isEmpty else { return nil }
+        return Self.ownerHashes(for: tapoEmail).contains(owner)
+    }
+
+    nonisolated static func ownerHashes(for email: String) -> Set<String> {
+        let e = email.trimmingCharacters(in: .whitespaces)
+        var candidates: Set<String> = [e, e.lowercased()]
+        if !e.contains("@") { candidates.insert("\(e)@tplink.id") }
+        return Set(candidates.map { Insecure.MD5.hash(data: Data($0.utf8)).map { String(format: "%02x", $0) }.joined() })
+    }
+
+    /// Looks for Tapo bulbs on the local network (~4 s, no credentials sent).
+    func discoverBulbs() {
+        guard !isDiscovering, HelperInstaller.isInstalled else { return }
+        isDiscovering = true
+        Task {
+            discovered = (try? await TapoBridge.discover()) ?? []
+            isDiscovering = false
+        }
+    }
+
+    /// One line for the popover: "Connessa", "2/3 connesse", or the error of the only bulb.
+    private func summary() -> ConnectionStatus {
+        let active = bulbs.filter(\.enabled)
+        let states = active.map { bulbStates[$0.id] ?? .off }
+        guard !active.isEmpty else { return .warning("Nessuna lampadina attiva") }
+        if active.count == 1 { return states[0] }
+        let ok = states.filter { if case .ok = $0 { true } else { false } }.count
+        if ok == active.count { return .ok("\(ok) connesse") }
+        if states.contains(.connecting) { return .connecting }
+        return ok == 0 ? .error("Nessuna lampadina raggiungibile") : .warning("\(ok)/\(active.count) connesse")
+    }
+
+    private func setBulbState(_ id: String, _ status: ConnectionStatus) {
+        bulbStates[id] = status
+        bulbStatus = summary()
+    }
+
+    private func describe(kind: String, message: String, bulb id: String?) -> String {
+        let host = bulbs.first { $0.id == id }?.host ?? ""
+        switch kind {
+        case "auth":
+            return message.contains("another TP-Link account")
+                ? "Associata a un altro account Tapo" : "Credenziali Tapo rifiutate"
+        case "unreachable": return "Non raggiungibile\(host.isEmpty ? "" : " (\(host))")"
+        case "unsupported": return "Firmware non supportato da python-kasa"
+        case "missing_dependency": return "python-kasa mancante: reinstalla le dipendenze"
+        default:
+            if message.localizedCaseInsensitiveContains("unsupported") || message.contains("TPAP") {
+                return "Firmware non supportato da python-kasa"
+            }
+            return "Errore: \(message)"
+        }
     }
 
     private func listenToBridge() {
@@ -294,30 +419,17 @@ final class AppState: ObservableObject {
 
     private func handle(_ event: BulbEvent) {
         switch event {
-        case .ready:
-            bulbStatus = .ok("Connessa")
+        case .ready(let id):
+            setBulbState(id, .ok("Connessa"))
             helperRestarts = 0
             lastBulbCommand = nil
-            applyCurrentColor()
+            applyCurrentColor()     // a bulb that (re)connects picks up the current colour
         case .applied:
-            bulbStatus = .ok("Connessa")
-        case .error(let kind, let message):
+            break
+        case .error(let id, let kind, let message):
             lastBulbCommand = nil   // retry the colour on the next change
-            switch kind {
-            case "auth":
-                bulbStatus = .error(message.contains("another TP-Link account")
-                    ? "La lampadina è associata a un altro account Tapo"
-                    : "Credenziali Tapo rifiutate")
-            case "unreachable": bulbStatus = .error("Lampadina non raggiungibile (\(bulbIP))")
-            case "unsupported": bulbStatus = .error("Firmware non supportato da python-kasa (vedi README)")
-            case "missing_dependency": bulbStatus = .error("python-kasa mancante: reinstalla le dipendenze")
-            default:
-                if message.localizedCaseInsensitiveContains("unsupported") || message.contains("TPAP") {
-                    bulbStatus = .error("Firmware lampadina non supportato da python-kasa")
-                } else {
-                    bulbStatus = .error("Errore lampadina: \(message)")
-                }
-            }
+            let text = describe(kind: kind, message: message, bulb: id)
+            if let id, !id.isEmpty { setBulbState(id, .error(text)) } else { bulbStatus = .error(text) }
         case .exited:
             guard syncEnabled, !helperParked else { return }
             // Crashed helper: restart with backoff, at most 3 times in a row.
@@ -588,18 +700,20 @@ final class AppState: ObservableObject {
         switch c {
         case .hsv:
             guard let hsv = bulbHSV(c) else { return }
-            let extra = effect == .cycle ? palette.compactMap(bulbHSV) : []
+            let spread = spreadColors && enabledBulbCount > 1
+            let extra = effect == .cycle || spread ? palette.compactMap(bulbHSV) : []
             let flash = pendingFlash
             pendingFlash = false
             let speed = effect == .breathe ? breathePeriod : effect == .cycle ? cycleHold : 0
-            cmd = "hsv:\(hsv):\(effect.rawValue):\(speed):\(fadeEnabled):\(extra)"
+            cmd = "hsv:\(hsv):\(effect.rawValue):\(speed):\(fadeEnabled):\(spread):\(extra)"
             guard cmd != lastBulbCommand else { return }
             let fx = effect.rawValue, fade = fadeEnabled
             let time = fadeDuration, rate = fadeSmoothness.stepsPerSecond
             let flashLevel = flashIntensity, breathe = breathePeriod, hold = cycleHold
             Task { await bridge.setHSV(hue: hsv[0], saturation: hsv[1], brightness: hsv[2], fade: fade,
                                        fadeTime: time, fadeRate: rate, effect: fx, flash: flash, palette: extra,
-                                       flashLevel: flashLevel, breathePeriod: breathe, cycleHold: hold) }
+                                       flashLevel: flashLevel, breathePeriod: breathe, cycleHold: hold,
+                                       spread: spread) }
         case .warmWhite:
             let bri = max(1, Int(min(50, maxBrightness).rounded()))
             cmd = "white:\(bri)"
@@ -633,7 +747,8 @@ final class AppState: ObservableObject {
     private func sendOff() {
         guard lastBulbCommand != "off" else { return }
         lastBulbCommand = "off"
-        Task { await bridge.turnOff() }
+        let fade = fadeEnabled, time = fadeDuration, rate = fadeSmoothness.stepsPerSecond
+        Task { await bridge.turnOff(fade: fade, fadeTime: time, fadeRate: rate) }
     }
 
     // MARK: - System events

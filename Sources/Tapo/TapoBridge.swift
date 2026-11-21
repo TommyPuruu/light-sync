@@ -1,17 +1,28 @@
 import Foundation
 
 enum BulbEvent: Sendable, Equatable {
-    case ready
+    case ready(bulb: String)
     case applied
-    case error(kind: String, message: String)
+    /// `bulb` is nil for errors that concern the helper rather than one bulb.
+    case error(bulb: String?, kind: String, message: String)
     case exited(code: Int32)
 }
 
 struct TapoConfig: Equatable, Sendable {
+    var id: String
     var host: String
     var username: String
     var password: String
     var isComplete: Bool { !host.isEmpty && !username.isEmpty && !password.isEmpty }
+}
+
+/// A Tapo device found on the local network (no credentials involved).
+struct DiscoveredBulb: Identifiable, Equatable, Sendable {
+    var id: String { host }
+    let host: String
+    let model: String
+    /// md5 of the owner account announced by TPAP bulbs.
+    let ownerHash: String?
 }
 
 /// Owns the long-lived Python helper process (JSON lines over pipes).
@@ -21,7 +32,7 @@ struct TapoConfig: Equatable, Sendable {
 actor TapoBridge {
     private var process: Process?
     private var stdin: FileHandle?
-    private var config: TapoConfig?
+    private var config: [TapoConfig]?
     private let events: AsyncStream<BulbEvent>.Continuation
     nonisolated let eventStream: AsyncStream<BulbEvent>
 
@@ -31,12 +42,14 @@ actor TapoBridge {
 
     var isRunning: Bool { process?.isRunning == true }
 
-    /// Starts the helper if needed and (re)sends the configuration.
-    func start(config: TapoConfig) throws {
-        if isRunning, self.config == config { return }
+    /// Starts the helper if needed and (re)sends the bulb list.
+    func start(bulbs: [TapoConfig]) throws {
+        if isRunning, config == bulbs { return }
         if !isRunning { try launch() }
-        self.config = config
-        send(["cmd": "config", "host": config.host, "username": config.username, "password": config.password])
+        config = bulbs
+        send(["cmd": "config", "bulbs": bulbs.map {
+            ["id": $0.id, "host": $0.host, "username": $0.username, "password": $0.password]
+        }])
     }
 
     func stop() {
@@ -54,16 +67,48 @@ actor TapoBridge {
     func setHSV(hue: Int, saturation: Int, brightness: Int, fade: Bool = true,
                 fadeTime: Double = 1, fadeRate: Double = 5,
                 effect: String = "none", flash: Bool = false, palette: [[Int]] = [],
-                flashLevel: Double = 1, breathePeriod: Double = 12, cycleHold: Double = 12) {
+                flashLevel: Double = 1, breathePeriod: Double = 12, cycleHold: Double = 12,
+                spread: Bool = false) {
         send(["cmd": "hsv", "h": hue, "s": saturation, "v": brightness, "fade": fade,
               "fade_time": fadeTime, "fade_rate": fadeRate, "flash_level": flashLevel,
-              "breathe_period": breathePeriod, "cycle_hold": cycleHold,
+              "breathe_period": breathePeriod, "cycle_hold": cycleHold, "spread": spread,
               "effect": effect, "flash": flash, "palette": palette])
     }
 
     func setWarmWhite(brightness: Int) { send(["cmd": "white", "temp": 2700, "v": brightness]) }
 
-    func turnOff() { send(["cmd": "off"]) }
+    /// With `fade` the bulbs dim down to 1 % before switching off.
+    func turnOff(fade: Bool = true, fadeTime: Double = 1, fadeRate: Double = 5) {
+        send(["cmd": "off", "fade": fade, "fade_time": fadeTime, "fade_rate": fadeRate])
+    }
+
+    /// Lists the bulbs on the local network (a separate short-lived helper run, ~4 s).
+    static func discover() async throws -> [DiscoveredBulb] {
+        let python = try HelperInstaller.pythonExecutable()
+        guard let script = Bundle.main.url(forResource: "tapo_helper", withExtension: "py") else {
+            throw HelperInstaller.InstallError.scriptMissing
+        }
+        let data: Data = try await withCheckedThrowingContinuation { cont in
+            let p = Process()
+            p.executableURL = python
+            p.arguments = ["-I", script.path, "discover", "--timeout", "4"]
+            p.environment = ["PYTHONUNBUFFERED": "1", "PATH": "/usr/bin:/bin"]
+            p.qualityOfService = .userInitiated
+            let out = Pipe()
+            p.standardOutput = out
+            p.standardError = FileHandle.nullDevice
+            p.terminationHandler = { @Sendable _ in
+                cont.resume(returning: out.fileHandleForReading.readDataToEndOfFile())
+            }
+            do { try p.run() } catch { cont.resume(throwing: error) }
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = obj["devices"] as? [[String: Any]] else { return [] }
+        return list.compactMap { d in
+            guard let host = d["host"] as? String else { return nil }
+            return DiscoveredBulb(host: host, model: d["model"] as? String ?? "?", ownerHash: d["owner"] as? String)
+        }
+    }
 
     // MARK: - Private
 
@@ -110,10 +155,11 @@ actor TapoBridge {
         guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let event = obj["event"] as? String else { return nil }
         switch event {
-        case "ready": return .ready
+        case "ready": return .ready(bulb: obj["bulb"] as? String ?? "")
         case "applied": return .applied
         case "error", "fatal":
-            return .error(kind: obj["kind"] as? String ?? "device", message: obj["message"] as? String ?? "")
+            return .error(bulb: obj["bulb"] as? String, kind: obj["kind"] as? String ?? "device",
+                          message: obj["message"] as? String ?? "")
         default: return nil
         }
     }

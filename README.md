@@ -1,6 +1,8 @@
-# TapoTune
+# Light Sync
 
-TapoTune è un'app per la barra dei menu di macOS (13+). Colora una lampadina TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
+Light Sync è un'app per la barra dei menu di macOS (13+). Colora una o più lampadine TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
+
+> Il progetto, il bundle ID (`app.tapotune.TapoTune`), lo schema `tapotune://callback` e la cartella del venv si chiamano ancora TapoTune: così impostazioni, password nel Portachiavi e login Spotify restano validi dopo il cambio di nome.
 
 ```
 App Spotify sul Mac ──(notifica istantanea al cambio brano)──┐
@@ -11,14 +13,14 @@ Spotify Web API ──(controllo di sicurezza / altri dispositivi)─┴► AppS
 
 ### Cambio brano immediato
 
-Con l'app Spotify desktop aperta sul Mac, TapoTune non aspetta il polling. Spotify invia una notifica di sistema nell'istante in cui il brano cambia, sia quando lo salti sia quando finisce. La notifica contiene già l'ID del brano.
+Con l'app Spotify desktop aperta sul Mac, Light Sync non aspetta il polling. Spotify invia una notifica di sistema nell'istante in cui il brano cambia, sia quando lo salti sia quando finisce. La notifica contiene già l'ID del brano.
 
-- **Copertina già pronta.** Appena parte un brano, TapoTune guarda il successivo nella coda e ne prepara in anticipo copertina e colori. Al cambio non serve alcuna richiesta di rete.
+- **Copertina già pronta.** Appena parte un brano, Light Sync guarda il successivo nella coda e ne prepara in anticipo copertina e colori. Al cambio non serve alcuna richiesta di rete.
 - **Altrimenti una sola richiesta veloce.** Se il brano non era in coda, la copertina arriva con una richiesta a `/v1/tracks`, oppure all'endpoint pubblico oEmbed di Spotify, che funziona anche senza login.
 - **Il Web API resta come controllo di sicurezza.** Per qualche secondo dopo la notifica le sue risposte vengono ignorate, perché riportano ancora il brano precedente.
 - **Altri dispositivi.** Se ascolti dal telefono o dal web player, vale il polling ogni 3 s, con un controllo in più esattamente alla fine del brano.
 
-*Media player del Mac:* dal macOS 15.4 Apple non permette più alle app di terze parti di leggere "In riproduzione" (MediaRemote), quindi TapoTune usa la notifica dell'app Spotify, che è ugualmente istantanea.
+*Media player del Mac:* dal macOS 15.4 Apple non permette più alle app di terze parti di leggere "In riproduzione" (MediaRemote), quindi Light Sync usa la notifica dell'app Spotify, che è ugualmente istantanea.
 
 | Modulo | File | Ruolo |
 |---|---|---|
@@ -131,7 +133,7 @@ DEVELOPER_DIR="/Volumes/Samsung 970 EVO Pro/Apps/Xcode.app/Contents/Developer" \
 Test dell'estrazione del colore su immagini qualsiasi:
 
 ```bash
-build/Build/Products/Debug/TapoTune.app/Contents/MacOS/TapoTune --extract copertina1.jpg copertina2.png
+"build/Build/Products/Debug/Light Sync.app/Contents/MacOS/Light Sync" --extract copertina1.jpg copertina2.png
 ```
 
 ### Icona dell'app
@@ -145,9 +147,20 @@ swift Tools/make_icon.swift Sources/Assets.xcassets/AppIcon.appiconset
 ## Uso
 
 1. Apri ⚙︎ nel popover. Inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
-2. Inserisci IP, email e password Tapo, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
-3. Attiva **Sincronizzazione**. Lo slider imposta la luminosità della lampadina: il valore è lo stesso dell'app Tapo, quindi il 15% qui è il 15% lì.
-4. Con **Musica in pausa** scegli cosa fa la lampadina quando la musica si ferma: lascia l'ultimo colore, passa a luce bianca calda oppure si spegne.
+2. In **Account Tapo** inserisci email e password, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
+3. In **Lampadine** premi **Cerca in rete** e aggiungi quelle che vuoi con ⊕, oppure **Aggiungi** e scrivi l'IP. Vedi la sezione qui sotto.
+4. Attiva **Sincronizzazione**. Lo slider imposta la luminosità delle lampadine: il valore è lo stesso dell'app Tapo, quindi il 15% qui è il 15% lì.
+5. Con **Musica in pausa** scegli cosa fanno le lampadine quando la musica si ferma: lasciano l'ultimo colore, passano a luce bianca calda oppure si spengono. Con la transizione morbida attiva, lo spegnimento scende gradualmente fino all'1% (almeno 1,5 s) e alla ripresa la luce risale dall'1%: niente stacchi di colpo.
+
+Accanto alla copertina vedi il colore attuale: codice **HEX** (copiabile con il pulsante accanto), **RGB** e i valori inviati alla lampadina (tonalità calibrata, saturazione, luminosità).
+
+## Più lampadine
+
+- **Quante e quali.** Ogni lampadina della lista ha una spunta: si usano solo quelle spuntate. Togliere la spunta la esclude subito, senza cancellarla.
+- **Cerca in rete.** Elenca le lampadine Tapo della rete locale in circa 4 s, senza inviare credenziali. Per le L530 con firmware TPAP dice anche se sono del tuo account, confrontando in locale l'md5 dell'email con quello che la lampadina annuncia.
+- **Account diversi.** Una lampadina registrata su un altro account Tapo (per esempio di un familiare) può avere la sua email e password: apri la riga con ⌄ e attiva **Usa un altro account Tapo**. Quella password ha una voce separata nel Portachiavi.
+- **Tutte insieme.** I comandi partono verso tutte le lampadine in parallelo, con le stesse transizioni ed effetti. Una lampadina spenta o irraggiungibile viene saltata per 30 s e poi riprovata, quindi non rallenta le altre. Il popover mostra "2/3 connesse"; la lista mostra lo stato di ognuna.
+- **Colori diversi per ogni lampadina** (in Effetti, con almeno due lampadine): ognuna prende un colore diverso della copertina. Con il **Ciclo colori** partono sfasate.
 
 ## Effetti (tutti disattivabili)
 
@@ -171,13 +184,13 @@ Le regolazioni compaiono sotto l'opzione a cui si riferiscono: l'intensità solo
 
 ## Calibrazione colori
 
-I LED della L530 non seguono la ruota dei colori dello schermo: il rosso è più forte, quindi il viola tende al fucsia e l'arancione al giallo. TapoTune corregge la tonalità con 9 colori di riferimento e interpola tra l'uno e l'altro. I valori predefiniti spostano il viola (275°) a 258° e il magenta a 288°.
+I LED della L530 non seguono la ruota dei colori dello schermo: il rosso è più forte, quindi il viola tende al fucsia e l'arancione al giallo. Light Sync corregge la tonalità con 9 colori di riferimento e interpola tra l'uno e l'altro. I valori predefiniti spostano il viola (275°) a 258° e il magenta a 288°.
 
-A luminosità molto bassa i LED sfasano in un altro modo: l'arancione diventa rosso intenso e il viola diventa blu. Per questo c'è una seconda serie di correzioni, misurata al 5%. Sotto il 25% TapoTune la miscela gradualmente con quella normale: al 15% pesano metà ciascuna, dal 25% in su vale solo quella normale.
+A luminosità molto bassa i LED sfasano in un altro modo: l'arancione diventa rosso intenso e il viola diventa blu. Per questo c'è una seconda serie di correzioni, misurata al 5%. Sotto il 25% Light Sync la miscela gradualmente con quella normale: al 15% pesano metà ciascuna, dal 25% in su vale solo quella normale.
 
 Per regolarli: ⚙︎ → **Calibra colori…**. In alto scegli **Normale** oppure **Bassa (5%)**: la lampadina mostra il colore a quella luminosità. (la sincronizzazione deve essere attiva). Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al quadrato a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina predefiniti** riporta i valori iniziali.
 
-Con `TapoTune --extract copertina.jpg` vedi anche la tonalità che verrebbe inviata alla lampadina e la palette usata dal ciclo colori.
+Con `"Light Sync" --extract copertina.jpg` vedi anche la tonalità che verrebbe inviata alla lampadina e la palette usata dal ciclo colori.
 
 ## Sicurezza
 
