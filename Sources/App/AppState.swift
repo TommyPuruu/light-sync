@@ -404,7 +404,7 @@ final class AppState: ObservableObject {
             if message.contains("No route to host") || message.contains("Errno 65") {
                 return "macOS blocca la rete locale: Impostazioni di Sistema → Privacy e sicurezza → Rete locale → attiva Light Sync"
             }
-            return "Non raggiungibile\(host.isEmpty ? "" : " (\(host))"): riprovo ogni 30 s"
+            return "Non risponde\(host.isEmpty ? "" : " (\(host))"). È accesa? Controlla anche Privacy e sicurezza → Rete locale → Light Sync. Riprovo ogni 30 s"
         case "unsupported": return "Firmware non supportato da python-kasa"
         case "missing_dependency": return "python-kasa mancante: reinstalla le dipendenze"
         default:

@@ -87,6 +87,28 @@ class Bulb:
         self.is_on: Optional[bool] = None
 
     async def connect(self) -> None:
+        try:
+            await self._connect()
+        except (asyncio.TimeoutError, KasaException, OSError) as exc:
+            if isinstance(exc, AuthenticationError):
+                raise
+            # Discovery only says "timed out". A direct TCP attempt tells "bulb off"
+            # apart from Errno 65, which on macOS means Local Network access is denied.
+            if await self._host_unreachable():
+                raise OSError(65, "No route to host: accesso alla rete locale negato da macOS") from exc
+            raise
+
+    async def _host_unreachable(self) -> bool:
+        try:
+            _, writer = await asyncio.wait_for(asyncio.open_connection(self.host, 80), timeout=2)
+            writer.close()
+            return False
+        except OSError as e:
+            return e.errno == 65
+        except Exception:  # noqa: BLE001
+            return False
+
+    async def _connect(self) -> None:
         await self.close()
         dev = await asyncio.wait_for(
             Discover.discover_single(self.host, credentials=self._creds,
