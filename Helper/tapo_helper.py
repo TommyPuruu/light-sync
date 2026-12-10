@@ -4,7 +4,7 @@
 Two ways to run it:
 
   * CLI test (step 1):
-        TAPO_USERNAME=me@example.com python tapo_helper.py test --host 192.168.1.50 \
+        TAPO_USERNAME=tuamail@mail.com python tapo_helper.py test --host 192.168.1.50 \
             --hue 280 --sat 90 --bri 60
     The password is read from TAPO_PASSWORD or asked interactively (never echoed).
 

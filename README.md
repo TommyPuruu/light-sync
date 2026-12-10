@@ -74,7 +74,7 @@ Lo script usa il Python più recente che trova: prima Homebrew 3.11–3.14, poi 
 
 ```bash
 V=~/Library/Application\ Support/TapoTune/venv/bin/python
-TAPO_USERNAME=tua@email.it "$V" Helper/tapo_helper.py test --host 192.168.1.50 --hue 280 --sat 90 --bri 60
+TAPO_USERNAME=tuamail@mail.com "$V" Helper/tapo_helper.py test --host 192.168.1.50 --hue 280 --sat 90 --bri 60
 "$V" Helper/tapo_helper.py test --host 192.168.1.50 --white --bri 50   # bianco caldo
 "$V" Helper/tapo_helper.py test --host 192.168.1.50 --off
 ```
