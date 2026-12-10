@@ -273,7 +273,7 @@ private struct BulbRow: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Nome", text: $bulb.name).textFieldStyle(.roundedBorder)
-            TextField("IP (es. 192.168.1.71)", text: $bulb.host).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+            TextField("IP (es. 192.168.1.50)", text: $bulb.host).textFieldStyle(.roundedBorder).autocorrectionDisabled()
             Toggle("Usa un altro account Tapo", isOn: $bulb.ownAccount)
                 .help("Per lampadine registrate su un account diverso da quello principale")
             if bulb.ownAccount {
