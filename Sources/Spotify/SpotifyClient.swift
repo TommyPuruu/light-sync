@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 struct SpotifyTrack: Equatable, Sendable {
     let id: String
@@ -27,6 +28,16 @@ enum SpotifyError: LocalizedError {
     }
 }
 
+/// Where the tokens are kept; replaced by a fake one in the checks.
+struct TokenVault: Sendable {
+    var load: @Sendable () -> SpotifyTokens?
+    var save: @Sendable (SpotifyTokens?) -> Bool
+
+    static let keychain = TokenVault(
+        load: { Keychain.data(for: .spotifyTokens).flatMap { try? JSONDecoder().decode(SpotifyTokens.self, from: $0) } },
+        save: { Keychain.set($0.flatMap { try? JSONEncoder().encode($0) }, for: .spotifyTokens) })
+}
+
 /// Talks to the Spotify Web API. Tokens live in the Keychain and are refreshed
 /// transparently (before expiry, and once more on a 401).
 actor SpotifyClient {
@@ -34,16 +45,19 @@ actor SpotifyClient {
     private var tokens: SpotifyTokens?
     private var refreshTask: Task<SpotifyTokens, Error>?
     private var clientID: String
+    private let vault: TokenVault
+    private var unsaved = false   // the vault refused the last write: try again
+    private let log = Logger(subsystem: "app.tapotune.TapoTune", category: "spotify")   // never logs tokens
 
-    init(clientID: String) {
-        self.clientID = clientID
-        let cfg = URLSessionConfiguration.ephemeral
+    init(clientID: String, vault: TokenVault = .keychain, configuration cfg: URLSessionConfiguration = .ephemeral) {
+        self.clientID = clientID.trimmingCharacters(in: .whitespaces)
+        self.vault = vault
         cfg.timeoutIntervalForRequest = 10
         cfg.httpMaximumConnectionsPerHost = 2   // reuse one HTTP/2 connection: fewer radio wake-ups
         cfg.urlCache = nil
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         session = URLSession(configuration: cfg)
-        tokens = Keychain.data(for: .spotifyTokens).flatMap { try? JSONDecoder().decode(SpotifyTokens.self, from: $0) }
+        tokens = vault.load()
     }
 
     var isLoggedIn: Bool { tokens != nil }
@@ -65,17 +79,13 @@ actor SpotifyClient {
 
     func currentlyPlaying() async throws -> PlaybackState {
         let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode")!
-        var (data, http) = try await get(url, token: try await validToken())
-        if http.statusCode == 401 {               // token revoked/expired early: refresh once
-            (data, http) = try await get(url, token: try await refreshedToken())
-        }
+        let (data, http) = try await getAuthorized(url)
         switch http.statusCode {
         case 200: return Self.parse(data)
         case 204: return .nothing
         case 429:
             let retry = http.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 30
             return .rateLimited(retryAfter: max(1, retry))
-        case 401: logout(); throw SpotifyAuthError.revoked
         default: throw SpotifyError.http(http.statusCode)
         }
     }
@@ -86,8 +96,7 @@ actor SpotifyClient {
         guard isLoggedIn, let url = URL(string: "https://api.spotify.com/v1/tracks/\(id)") else {
             return try await oembed(id: id)
         }
-        var (data, http) = try await get(url, token: try await validToken())
-        if http.statusCode == 401 { (data, http) = try await get(url, token: try await refreshedToken()) }
+        let (data, http) = try await getAuthorized(url)
         guard http.statusCode == 200 else { return try await oembed(id: id) }
         return Self.parseItem(data)
     }
@@ -96,7 +105,7 @@ actor SpotifyClient {
     func nextInQueue() async throws -> SpotifyTrack? {
         guard isLoggedIn else { return nil }
         let url = URL(string: "https://api.spotify.com/v1/me/player/queue")!
-        let (data, http) = try await get(url, token: try await validToken())
+        let (data, http) = try await getAuthorized(url)
         guard http.statusCode == 200,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let first = (obj["queue"] as? [Any])?.first,
@@ -123,6 +132,15 @@ actor SpotifyClient {
 
     // MARK: - Private
 
+    /// GET with a valid token; on a 401 renews it and tries once more. A second 401 is reported
+    /// as an ordinary error: only the token endpoint can say that the session is over.
+    private func getAuthorized(_ url: URL) async throws -> (Data, HTTPURLResponse) {
+        let token = try await validToken()
+        let first = try await get(url, token: token)
+        guard first.1.statusCode == 401 else { return first }
+        return try await get(url, token: try await refreshedToken(rejected: token))
+    }
+
     private func get(_ url: URL, token: String) async throws -> (Data, HTTPURLResponse) {
         var req = URLRequest(url: url)
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -138,33 +156,57 @@ actor SpotifyClient {
 
     private func validToken() async throws -> String {
         guard let t = tokens else { throw SpotifyError.notLoggedIn }
+        if unsaved { store(t) }
         if t.expiresAt > Date() { return t.accessToken }
         return try await refreshedToken()
     }
 
-    /// Coalesces concurrent refreshes into one request.
-    private func refreshedToken() async throws -> String {
-        guard let t = tokens else { throw SpotifyError.notLoggedIn }
+    /// Coalesces concurrent refreshes into one request: each one may replace the refresh token,
+    /// and using the old one afterwards ends the session.
+    private func refreshedToken(rejected: String? = nil) async throws -> String {
         if let task = refreshTask { return try await task.value.accessToken }
-        let id = clientID, s = session
-        let task = Task { try await SpotifyAuth.refresh(t, clientID: id, session: s) }
+        guard let t = tokens else { throw SpotifyError.notLoggedIn }
+        if let rejected, t.accessToken != rejected { return t.accessToken }   // renewed in the meantime
+        let task = Task { try await renew(t) }
         refreshTask = task
-        defer { refreshTask = nil }
+        defer { if refreshTask == task { refreshTask = nil } }
+        return try await task.value.accessToken
+    }
+
+    /// Runs to the end even if whoever asked for it is cancelled, so a new refresh token is always saved.
+    private func renew(_ t: SpotifyTokens) async throws -> SpotifyTokens {
+        // No idle sleep or sudden termination between Spotify's answer and the save.
+        let activity = ProcessInfo.processInfo.beginActivity(
+            options: [.idleSystemSleepDisabled, .suddenTerminationDisabled, .automaticTerminationDisabled], reason: "Rinnovo accesso Spotify")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         do {
-            let new = try await task.value
-            store(new)
-            return new.accessToken
+            let new = try await SpotifyAuth.refresh(t, clientID: clientID, session: session)
+            if !Task.isCancelled, tokens == t { store(new) }   // not after a logout or a new login
+            return new
         } catch SpotifyAuthError.revoked {
+            guard tokens == t else { throw CancellationError() }
+            // Another copy of the app may have renewed it: its token is in the Keychain.
+            if let saved = vault.load(), saved.refreshToken != t.refreshToken {
+                log.notice("refresh token replaced elsewhere, using the saved one")
+                tokens = saved
+                return saved.expiresAt > Date() ? saved : try await renew(saved)
+            }
+            log.error("session ended by Spotify (invalid_grant)")
             store(nil)
             throw SpotifyAuthError.revoked
         } catch let e as URLError {
+            log.notice("refresh failed, will retry: network \(e.code.rawValue)")
             throw SpotifyError.network(e.localizedDescription)
+        } catch {
+            log.notice("refresh failed, will retry: \(error.localizedDescription)")
+            throw error
         }
     }
 
     private func store(_ t: SpotifyTokens?) {
         tokens = t
-        Keychain.set(t.flatMap { try? JSONEncoder().encode($0) }, for: .spotifyTokens)
+        unsaved = !vault.save(t) && t != nil
+        if unsaved { log.error("could not save the tokens to the Keychain, will retry") }
     }
 
     private struct Image: Decodable { let url: URL; let width: Int? }

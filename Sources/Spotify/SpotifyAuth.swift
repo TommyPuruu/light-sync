@@ -3,7 +3,7 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 
-struct SpotifyTokens: Codable, Sendable {
+struct SpotifyTokens: Codable, Sendable, Equatable {
     var accessToken: String
     var refreshToken: String
     var expiresAt: Date
@@ -78,6 +78,8 @@ enum SpotifyAuth {
     private static func tokenRequest(_ form: [String: String], previousRefresh: String?,
                                      session: URLSession) async throws -> SpotifyTokens {
         var req = URLRequest(url: tokenURL)
+        // Generous: if the answer is lost after Spotify replaced the refresh token, the session is gone.
+        req.timeoutInterval = 30
         req.httpMethod = "POST"
         req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         var comps = URLComponents()

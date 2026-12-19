@@ -518,9 +518,10 @@ final class AppState: ObservableObject {
                 spotifyStatus = .warning("Limite richieste Spotify: riprovo tra \(Int(retry)) s")
                 return retry
             }
-        } catch SpotifyAuthError.revoked {
+        } catch SpotifyAuthError.revoked, SpotifyError.notLoggedIn {
+            // Also notLoggedIn: a background request (queue, track info) may have found out first.
             isLoggedIn = false
-            spotifyStatus = .error("Token scaduto: accedi di nuovo")
+            spotifyStatus = .error("Sessione Spotify scaduta: accedi di nuovo")
             return 3600
         } catch is CancellationError {
             return 3

@@ -140,6 +140,10 @@ Test dell'estrazione del colore su immagini qualsiasi:
 
 Nelle build Debug, `"Light Sync" --snapshot <cartella>` salva un PNG di ogni pagina e prova i controlli con clic veri. Usa dati finti e impostazioni temporanee: non tocca le tue, né il Portachiavi.
 
+### Prove della sessione Spotify
+
+Nelle build Debug, `"Light Sync" --check-spotify` prova il rinnovo dell'accesso con un finto server: rete persa, richieste contemporanee, salvataggi falliti, sessione revocata. Non usa la rete né il Portachiavi. Nell'app, gli errori di rinnovo finiscono nel log di sistema (`subsystem: app.tapotune.TapoTune`), senza token.
+
 ### Icona dell'app
 
 L'icona è un documento di Icon Composer, `Sources/AppIcon.icon`: una lampadina di vetro giallo davanti a un vinile di vetro iridescente, di cui rifrange i solchi. Stile Liquid Glass, con aspetto chiaro e scuro; le varianti trasparente e colorata le genera macOS. Xcode produce anche `AppIcon.icns` per macOS 13–15.

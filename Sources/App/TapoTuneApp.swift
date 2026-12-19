@@ -24,6 +24,11 @@ enum Main {
         }
         #if DEBUG
         // Debug only: render the popover (and settings) to PNG files for visual checks.
+        // Debug only: the Spotify session against a fake server.
+        if args.contains("--check-spotify") {
+            Task { await SpotifyChecks.run(); exit(0) }
+            RunLoop.main.run()
+        }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             MainActor.assumeIsolated { Snapshot.render(to: args[i + 1]) }
             exit(0)
