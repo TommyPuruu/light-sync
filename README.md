@@ -2,6 +2,12 @@
 
 Light Sync è un'app per la barra dei menu di macOS (13+). Colora una o più lampadine TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
 
+## Scarica
+
+**[Scarica Light Sync (DMG, ultima versione)](https://github.com/TommyPuruu/light-sync/releases/latest/download/Light-Sync.dmg)** · [Tutte le versioni](https://github.com/TommyPuruu/light-sync/releases)
+
+Serve un Mac con Apple Silicon e macOS 13 o successivo. Apri il DMG e trascina Light Sync in Applicazioni. L'app non è autenticata da Apple: al primo avvio vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Poi segui la configurazione dal punto 1.
+
 > Il progetto, il bundle ID (`app.tapotune.TapoTune`), lo schema `tapotune://callback` e la cartella del venv si chiamano ancora TapoTune: così impostazioni, password nel Portachiavi e login Spotify restano validi dopo il cambio di nome.
 
 ```
