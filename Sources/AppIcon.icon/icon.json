@@ -49,8 +49,8 @@
             {
               "value": {
                 "linear-gradient": [
-                  "srgb:1.00000,0.88235,0.30196,0.45000",
-                  "srgb:1.00000,0.62745,0.06275,0.70000"
+                  "srgb:1.00000,0.88235,0.30196,0.38000",
+                  "srgb:1.00000,0.62745,0.06275,0.60000"
                 ],
                 "orientation": {
                   "start": {
@@ -68,8 +68,8 @@
               "appearance": "dark",
               "value": {
                 "linear-gradient": [
-                  "srgb:1.00000,0.87451,0.27059,0.80000",
-                  "srgb:1.00000,0.62745,0.07059,0.90000"
+                  "srgb:1.00000,0.85098,0.35294,0.22000",
+                  "srgb:1.00000,0.58039,0.12549,0.32000"
                 ],
                 "orientation": {
                   "start": {
@@ -84,49 +84,7 @@
               }
             }
           ]
-        }
-      ],
-      "lighting": "individual",
-      "specular": "outside",
-      "blur-material": 0,
-      "refractivity": {
-        "enabled": true,
-        "depth": 0.25,
-        "strength": 0.32
-      },
-      "translucency-specializations": [
-        {
-          "value": {
-            "enabled": true,
-            "value": 0.3
-          }
         },
-        {
-          "appearance": "dark",
-          "value": {
-            "enabled": false,
-            "value": 0
-          }
-        }
-      ],
-      "shadow-specializations": [
-        {
-          "value": {
-            "kind": "layer-color",
-            "opacity": 0.5
-          }
-        },
-        {
-          "appearance": "dark",
-          "value": {
-            "kind": "neutral",
-            "opacity": 0.5
-          }
-        }
-      ]
-    },
-    {
-      "layers": [
         {
           "image-name": "base.svg",
           "name": "base",
@@ -173,14 +131,69 @@
         }
       ],
       "lighting": "individual",
-      "specular": true,
+      "specular": "outside",
+      "translucency": {
+        "enabled": false,
+        "value": 0.0
+      },
+      "blur-material": 0,
+      "shadow-specializations": [
+        {
+          "value": {
+            "kind": "layer-color",
+            "opacity": 0.5
+          }
+        },
+        {
+          "appearance": "dark",
+          "value": {
+            "kind": "neutral",
+            "opacity": 0.5
+          }
+        }
+      ],
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.25,
+        "strength": 0.32
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "label.svg",
+          "name": "label",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.42000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.30000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "specular": "outside",
       "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.4
+        "kind": "neutral",
+        "opacity": 0.35
       },
       "translucency": {
         "enabled": true,
         "value": 0.3
+      },
+      "blur-material": 0,
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.4,
+        "strength": 0.4
       }
     },
     {
@@ -190,33 +203,79 @@
           "name": "grooves",
           "glass": false,
           "fill": {
-            "solid": "srgb:1.00000,1.00000,1.00000,0.30000"
+            "solid": "srgb:1.00000,1.00000,1.00000,0.38000"
           }
+        },
+        {
+          "image-name": "disc.svg",
+          "name": "disc",
+          "glass": true,
+          "opacity-specializations": [
+            {
+              "value": 0.86
+            },
+            {
+              "appearance": "dark",
+              "value": 0.9
+            }
+          ]
         }
       ],
       "lighting": "individual",
-      "specular": true,
+      "specular": "outside",
       "shadow": {
         "kind": "layer-color",
-        "opacity": 0
+        "opacity": 0.5
       },
       "translucency": {
-        "enabled": false,
-        "value": 0
+        "enabled": true,
+        "value": 0.35
+      },
+      "blur-material": 0,
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.3,
+        "strength": 0.4
       }
     },
     {
       "layers": [
         {
-          "image-name": "disc.svg",
-          "name": "disc",
-          "glass": true
+          "image-name": "backlight.svg",
+          "name": "backlight",
+          "glass": false,
+          "fill": {
+            "linear-gradient": [
+              "srgb:1.00000,0.85882,0.29020,1.00000",
+              "srgb:1.00000,0.61176,0.10196,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          },
+          "opacity": 0.95,
+          "hidden-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            }
+          ]
         },
         {
           "image-name": "halo.svg",
           "name": "halo",
           "glass": false,
-          "opacity": 0.35,
+          "opacity": 0.3,
           "hidden-specializations": [
             {
               "value": false
@@ -232,11 +291,11 @@
       "specular": true,
       "shadow": {
         "kind": "layer-color",
-        "opacity": 0.5
+        "opacity": 0
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.1
+        "enabled": false,
+        "value": 0
       }
     }
   ],
