@@ -23,16 +23,17 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
         }
     }
 
+    /// Faint light on the rim; none on the plain background, where it reads as an outline.
     private var edge: some View {
         shape.strokeBorder(
-            LinearGradient(colors: [.white.opacity(0.34), .white.opacity(0.06), .white.opacity(0.16)],
+            LinearGradient(colors: theme.colored ? [.white.opacity(0.16), .white.opacity(0.03), .white.opacity(0.08)] : [.clear],
                            startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
             .allowsHitTesting(false)
     }
 }
 
 extension View {
-    /// Liquid Glass for buttons on macOS 26+, a translucent surface with a lit edge elsewhere.
+    /// Liquid Glass for buttons on macOS 26+, a translucent surface elsewhere.
     func glass(_ shape: some InsettableShape, interactive: Bool = false) -> some View {
         modifier(GlassSurface(shape: shape, interactive: interactive))
     }

@@ -11,10 +11,10 @@ struct Theme {
     var on: Color { colored ? .white.opacity(0.95) : .accentColor }
     var onInk: Color { colored ? ink : .white }
     var text: Color { colored ? .white : .primary }
-    var secondary: Color { colored ? .white.opacity(0.8) : .primary.opacity(0.68) }
-    var track: Color { colored ? .white.opacity(0.24) : .primary.opacity(0.14) }
+    var secondary: Color { colored ? .white.opacity(0.8) : .primary.opacity(0.85) }
+    var track: Color { colored ? .white.opacity(0.24) : .primary.opacity(0.18) }
     var bar: Color { colored ? .white.opacity(0.95) : .accentColor }
-    var surface: Color { colored ? .white.opacity(0.11) : .primary.opacity(0.055) }
+    var surface: Color { colored ? .white.opacity(0.11) : .primary.opacity(0.08) }
     var line: Color { colored ? .white.opacity(0.14) : .primary.opacity(0.1) }
 
     init(colored: Bool, palette: [LightColor]) {

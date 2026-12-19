@@ -150,7 +150,14 @@ enum Snapshot {
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window.backgroundColor = .windowBackgroundColor
+        // A vivid wallpaper seen through the menu: the hard case for the plain background.
+        window.backgroundColor = NSColor(patternImage: NSImage(size: NSSize(width: PopoverView.width, height: 400), flipped: false) { rect in
+            let vivid = NSColor(srgbRed: 0.62, green: 0.2, blue: 0.88, alpha: 1)
+            let base = NSColor(srgbRed: 0.22, green: 0.16, blue: 0.28, alpha: 1)
+            let colors = [base, vivid, base, vivid].map { dark ? $0 : $0.blended(withFraction: 0.6, of: .white)! }
+            NSGradient(colors: colors)?.draw(in: rect, angle: -35)
+            return true
+        })
         window.contentView = hosting
         window.setContentSize(hosting.fittingSize)
         window.orderFrontRegardless()

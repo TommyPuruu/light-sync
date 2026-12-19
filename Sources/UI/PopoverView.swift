@@ -27,8 +27,8 @@ struct PopoverView: View {
                     LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
                         .ignoresSafeArea()
                 } else {
-                    // The menu's glass alone lets the wallpaper through and text gets lost on it.
-                    Color(nsColor: .windowBackgroundColor).opacity(0.72).ignoresSafeArea()
+                    // Just enough to calm the wallpaper: more than this turns the glass almost black in dark mode.
+                    Color(nsColor: .windowBackgroundColor).opacity(0.22).ignoresSafeArea()
                 }
             }
             .background {
