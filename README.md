@@ -138,9 +138,9 @@ Test dell'estrazione del colore su immagini qualsiasi:
 
 ### Icona dell'app
 
-L'icona è un documento di Icon Composer, `Sources/AppIcon.icon`: cinque barre di equalizzatore in vetro colorato, sovrapposte, che insieme formano una lampadina. Stile Liquid Glass, con aspetto chiaro e scuro; le varianti trasparente e colorata le genera macOS. Xcode produce anche `AppIcon.icns` per macOS 13–15.
+L'icona è un documento di Icon Composer, `Sources/AppIcon.icon`: una lampadina di vetro davanti a un disco, che lo illumina e ne rifrange i solchi. Stile Liquid Glass, con aspetto chiaro e scuro; le varianti trasparente e colorata le genera macOS. Xcode produce anche `AppIcon.icns` per macOS 13–15.
 
-I livelli SVG (`bar1`–`bar5`, le sovrapposizioni `mix1`–`mix4` e `base`) sono disegni originali: la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per modificarla apri `Sources/AppIcon.icon` con Icon Composer (in `Xcode.app/Contents/Applications`). Per un'anteprima da Terminale:
+I livelli SVG (`bulb`, `base`, `halo`, `grooves`, `disc`) sono disegni originali: la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. La rifrazione si regola con `refractivity` nel gruppo della lampadina. Per modificarla apri `Sources/AppIcon.icon` con Icon Composer (in `Xcode.app/Contents/Applications`). Per un'anteprima da Terminale:
 
 ```bash
 "$DEVELOPER_DIR/../Applications/Icon Composer.app/Contents/Executables/ictool" Sources/AppIcon.icon --export-image --output-file icona-scura.png --platform macOS --rendition Dark --width 1024 --height 1024 --scale 1
