@@ -49,8 +49,8 @@
             {
               "value": {
                 "linear-gradient": [
-                  "srgb:1.00000,0.88235,0.30196,0.50000",
-                  "srgb:1.00000,0.62745,0.06275,0.72000"
+                  "srgb:1.00000,0.88235,0.30196,0.45000",
+                  "srgb:1.00000,0.62745,0.06275,0.70000"
                 ],
                 "orientation": {
                   "start": {
@@ -68,8 +68,8 @@
               "appearance": "dark",
               "value": {
                 "linear-gradient": [
-                  "srgb:1.00000,0.84706,0.29020,0.66000",
-                  "srgb:1.00000,0.58824,0.06275,0.74000"
+                  "srgb:1.00000,0.87451,0.27059,0.80000",
+                  "srgb:1.00000,0.62745,0.07059,0.90000"
                 ],
                 "orientation": {
                   "start": {
@@ -88,20 +88,42 @@
       ],
       "lighting": "individual",
       "specular": "outside",
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.3
-      },
       "blur-material": 0,
       "refractivity": {
         "enabled": true,
         "depth": 0.25,
         "strength": 0.32
-      }
+      },
+      "translucency-specializations": [
+        {
+          "value": {
+            "enabled": true,
+            "value": 0.3
+          }
+        },
+        {
+          "appearance": "dark",
+          "value": {
+            "enabled": false,
+            "value": 0
+          }
+        }
+      ],
+      "shadow-specializations": [
+        {
+          "value": {
+            "kind": "layer-color",
+            "opacity": 0.5
+          }
+        },
+        {
+          "appearance": "dark",
+          "value": {
+            "kind": "neutral",
+            "opacity": 0.5
+          }
+        }
+      ]
     },
     {
       "layers": [
@@ -170,20 +192,6 @@
           "fill": {
             "solid": "srgb:1.00000,1.00000,1.00000,0.30000"
           }
-        },
-        {
-          "image-name": "halo.svg",
-          "name": "halo",
-          "glass": false,
-          "opacity-specializations": [
-            {
-              "value": 0.35
-            },
-            {
-              "appearance": "dark",
-              "value": 0.9
-            }
-          ]
         }
       ],
       "lighting": "individual",
@@ -203,6 +211,21 @@
           "image-name": "disc.svg",
           "name": "disc",
           "glass": true
+        },
+        {
+          "image-name": "halo.svg",
+          "name": "halo",
+          "glass": false,
+          "opacity": 0.35,
+          "hidden-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": true
+            }
+          ]
         }
       ],
       "lighting": "individual",
