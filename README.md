@@ -1,12 +1,53 @@
 # Light Sync
 
-Light Sync è un'app per la barra dei menu di macOS (13+). Colora una o più lampadine TP-Link Tapo L530 con la tinta dominante della copertina che stai ascoltando su Spotify.
+<p align="center">
+  <img src="Docs/icon-default.png" width="180" alt="Icona di Light Sync, aspetto chiaro">
+  <img src="Docs/icon-dark.png" width="180" alt="Icona di Light Sync, aspetto scuro">
+</p>
 
-## Scarica
+<p align="center">
+  <a href="https://github.com/TommyPuruu/light-sync/releases/latest/download/Light-Sync.dmg"><b>Scarica Light Sync per macOS (DMG)</b></a><br>
+  macOS 13 o successivo · Apple Silicon
+</p>
 
-**[Scarica Light Sync (DMG, ultima versione)](https://github.com/TommyPuruu/light-sync/releases/latest/download/Light-Sync.dmg)** · [Tutte le versioni](https://github.com/TommyPuruu/light-sync/releases)
+**Light Sync** porta i colori della musica nella stanza: prende il colore dominante della copertina che stai ascoltando su Spotify e lo manda alle tue lampadine TP-Link Tapo L530. Quando cambia il brano, cambia anche la luce. Vive nella barra dei menu, senza finestre né icona nel Dock.
 
-Serve un Mac con Apple Silicon e macOS 13 o successivo. Apri il DMG e trascina Light Sync in Applicazioni. L'app non è autenticata da Apple: al primo avvio vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**. Poi segui la configurazione dal punto 1.
+Scritta in Swift 6 e SwiftUI, con un piccolo helper Python che comanda le lampadine direttamente sulla rete locale. Usa solo i simboli SF Symbols e, da macOS 26, i materiali Liquid Glass.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/home-dark.png">
+    <img src="Docs/home-light.png" width="270" alt="Schermata principale: copertina, brano, colore della luce e luminosità">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/effects-dark.png">
+    <img src="Docs/effects-light.png" width="270" alt="Effetti: fisso, respiro, ciclo e lampo al cambio brano">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/calibration-dark.png">
+    <img src="Docs/calibration-light.png" width="270" alt="Calibrazione dei colori della lampadina">
+  </picture>
+</p>
+
+## Cosa fa
+
+- **Segue la musica.** Con l'app Spotify aperta sul Mac, la luce cambia appena cambia il brano, sia quando lo salti sia quando finisce.
+- **Una o più lampadine.** Scegli quali seguono la musica e regola la luminosità massima.
+- **Effetti.** Colore fisso, respiro o ciclo tra i colori della copertina, con un lampo facoltativo al cambio brano.
+- **Transizioni morbide.** Decidi quanto dura il passaggio da un colore all'altro e quanto è graduale.
+- **Calibrazione.** Correggi le tonalità che la lampadina rende male, con valori separati per la luminosità bassa.
+- **Pausa.** Scegli cosa fa la luce quando la musica si ferma, per esempio spegnersi gradualmente.
+- **Consumi ridotti.** Controlla Spotify solo quando serve e si ferma con la sincronizzazione spenta.
+
+## Installazione
+
+1. Apri il [DMG](https://github.com/TommyPuruu/light-sync/releases/latest/download/Light-Sync.dmg) e trascina Light Sync in Applicazioni. Tutte le versioni sono nelle [Release](https://github.com/TommyPuruu/light-sync/releases).
+2. L'app non è autenticata da Apple: al primo avvio vai in **Impostazioni di Sistema → Privacy e sicurezza** e premi **Apri comunque**.
+3. Segui la configurazione dal [punto 1](#1-creare-lapp-spotify): servono un Client ID Spotify e Python.
+
+---
+
+## Come funziona
 
 > Il progetto, il bundle ID (`app.tapotune.TapoTune`), lo schema `tapotune://callback` e la cartella del venv si chiamano ancora TapoTune: così impostazioni, password nel Portachiavi e login Spotify restano validi dopo il cambio di nome.
 
@@ -132,7 +173,7 @@ In Xcode seleziona il tuo Team in *Signing & Capabilities* e premi **Run** (⌘R
 Da riga di comando, con Xcode installato su un disco esterno:
 
 ```bash
-DEVELOPER_DIR="/Volumes/Samsung 970 EVO Pro/Apps/Xcode.app/Contents/Developer" \
+DEVELOPER_DIR="/Volumes/NomeDisco/Xcode.app/Contents/Developer" \
   xcodebuild -project TapoTune.xcodeproj -scheme TapoTune -configuration Debug -derivedDataPath build build
 ```
 
