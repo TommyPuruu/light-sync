@@ -261,3 +261,7 @@ Con `"Light Sync" --extract copertina.jpg` vedi anche la tonalità che verrebbe 
 - Nel Portachiavi (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) finiscono i token Spotify e la password Tapo. In UserDefaults restano solo Client ID, IP ed email.
 - Le credenziali arrivano all'helper solo attraverso la pipe stdin. Non passano mai da argv né dall'ambiente, e non finiscono nei log. L'helper scrive la diagnostica solo su stderr, senza segreti.
 - Il login usa `ASWebAuthenticationSession` con PKCE S256 e il parametro `state`, così nessun'altra app può intercettare il redirect `tapotune://`.
+
+## Licenza
+
+© 2026 TommyPuruu. Tutti i diritti riservati. Puoi scaricare e usare l'app gratuitamente e leggere il codice, ma non copiarlo, modificarlo, ridistribuirlo o venderlo senza permesso scritto. I componenti di terzi mantengono le loro licenze. Testo completo in [LICENSE](LICENSE).
