@@ -16,14 +16,23 @@ struct CalibrationPage: View {
             Segments(options: [(false, "Normale"), (true, "Bassa ≤ \(Int(BulbCalibration.lowReference))%")], selection: $low)
                 .onChange(of: low) { _ in preview() }
                 .help("La serie Bassa vale al 5% e sotto; fino al 25% si mescola con quella normale")
-            Circle().fill(swatch(selected)).frame(width: 70, height: 70)
-                .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
-                
-            Text(anchors[selected].name).font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.text)
-            HStack(spacing: 5) {
+            HStack(spacing: 10) {
+                Circle().fill(swatch(selected)).frame(width: 40, height: 40)
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(anchors[selected].name).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
+                    Text(state.syncEnabled ? "Muovi finché la luce somiglia al cerchio"
+                                           : "Accendi la sincronizzazione per vedere i colori")
+                        .font(.system(size: 10)).foregroundStyle(theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 4)
+            HStack(spacing: 4) {
                 ForEach(anchors.indices, id: \.self) { i in
                     Button { selected = i; preview() } label: {
-                        Circle().fill(swatch(i)).frame(width: 18, height: 18).padding(2)
+                        Circle().fill(swatch(i)).frame(width: 16, height: 16).padding(2)
                             .overlay(Circle().strokeBorder(theme.text.opacity(i == selected ? 1 : 0), lineWidth: 1.6))
                     }
                     .buttonStyle(PressStyle())
@@ -40,11 +49,9 @@ struct CalibrationPage: View {
                     Spacer()
                     Text(anchors[(selected + 1) % anchors.count].name)
                 }
-                .font(.system(size: 10)).foregroundStyle(theme.secondary)
-                .padding(.horizontal, 13).padding(.bottom, 9)
+                .font(.system(size: 9)).foregroundStyle(theme.secondary)
+                .padding(.horizontal, 10).padding(.bottom, 6)
             }
-            Caption(state.syncEnabled ? "Muovi finché la luce somiglia al cerchio."
-                                      : "Accendi la sincronizzazione per vedere i colori.")
         } footer: {
             HStack(spacing: 8) {
                 CapsuleButton(symbol: "arrow.uturn.backward", title: "Ripristina") { state.resetCalibration(); preview() }

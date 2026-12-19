@@ -91,10 +91,10 @@ struct CapsuleButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) { Image(systemName: symbol); Text(title) }
-                .font(.system(size: 12, weight: .medium)).lineLimit(1)
+            HStack(spacing: 5) { Image(systemName: symbol); Text(title) }
+                .font(.system(size: 11, weight: .medium)).lineLimit(1)
                 .foregroundStyle(theme.text)
-                .frame(maxWidth: .infinity).frame(height: 34)
+                .frame(maxWidth: .infinity).frame(height: 26)
                 .glass(Capsule(), interactive: true)
         }
         .buttonStyle(PressStyle())
@@ -111,9 +111,9 @@ struct Switch: View {
     var body: some View {
         Button { isOn.toggle() } label: {
             Capsule().fill(isOn ? theme.on : theme.track)
-                .frame(width: 38, height: 22)
+                .frame(width: 30, height: 18)
                 .overlay(alignment: isOn ? .trailing : .leading) {
-                    Capsule().fill(isOn ? theme.onInk : .white).frame(width: 22, height: 18).padding(2)
+                    Capsule().fill(isOn ? theme.onInk : .white).frame(width: 17, height: 14).padding(2)
                 }
                 .animation(.easeOut(duration: 0.15), value: isOn)
         }
@@ -136,9 +136,10 @@ struct BarSlider: View {
             let fraction = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
                 theme.track
-                theme.bar.frame(width: geo.size.width * min(1, max(0, fraction)))
+                // Never empty: at the minimum a dot still shows where the bar starts.
+                Capsule().fill(theme.bar).frame(width: max(active ? 8 : 5, geo.size.width * min(1, max(0, fraction))))
             }
-            .frame(height: active ? 9 : 6)
+            .frame(height: active ? 8 : 5)
             .clipShape(Capsule())
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -152,7 +153,7 @@ struct BarSlider: View {
             .onHover { active = $0 }
             .animation(.easeOut(duration: 0.15), value: active)
         }
-        .frame(height: 20)
+        .frame(height: 16)
         .accessibilityRepresentation { Slider(value: $value, in: range, step: step) { Text(label) } }
     }
 
@@ -172,9 +173,9 @@ struct Segments<T: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let isOn = option.value == selection
                 Button { selection = option.value } label: {
-                    Text(option.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    Text(option.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
                         .foregroundStyle(isOn ? theme.onInk : theme.text)
-                        .frame(maxWidth: .infinity).frame(height: 26)
+                        .frame(maxWidth: .infinity).frame(height: 21)
                         .background(Capsule().fill(isOn ? theme.on : .clear))
                 }
                 .buttonStyle(PressStyle())
@@ -193,13 +194,13 @@ struct Card<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .glass(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .glass(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 }
 
 struct Separator: View {
     @Environment(\.theme) private var theme
-    var body: some View { Rectangle().fill(theme.line).frame(height: 0.5).padding(.horizontal, 13) }
+    var body: some View { Rectangle().fill(theme.line).frame(height: 0.5).padding(.horizontal, 10) }
 }
 
 struct Row<Trailing: View>: View {
@@ -210,12 +211,12 @@ struct Row<Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
-            if let symbol { Image(systemName: symbol).font(.system(size: 14)).frame(width: 20) }
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 12)).frame(width: 18) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
                 if let detail {
-                    Text(detail).font(.system(size: 11)).foregroundStyle(theme.secondary)
+                    Text(detail).font(.system(size: 10)).foregroundStyle(theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -223,8 +224,8 @@ struct Row<Trailing: View>: View {
             trailing
         }
         .foregroundStyle(theme.text)
-        .padding(.horizontal, 13).padding(.vertical, 8)
-        .frame(minHeight: 40)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .frame(minHeight: 30)
     }
 }
 
@@ -241,19 +242,19 @@ struct LinkRow: View {
         Button(action: action) {
             Row(symbol: symbol, title: title, detail: detail) {
                 HStack(spacing: 5) {
-                    Text(value).font(.system(size: 12)).foregroundStyle(theme.secondary).lineLimit(1)
+                    Text(value).font(.system(size: 11)).foregroundStyle(theme.secondary).lineLimit(1)
                     Chevron()
                 }
             }
         }
-        .buttonStyle(PressStyle(radius: 16))
+        .buttonStyle(PressStyle(radius: 12))
     }
 }
 
 struct Chevron: View {
     @Environment(\.theme) private var theme
     var body: some View {
-        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(theme.secondary)
+        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(theme.secondary)
     }
 }
 
@@ -266,19 +267,19 @@ struct SliderRow: View {
     var step: Double = 1
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 1) {
             HStack {
-                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
+                Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(theme.text)
                 Spacer()
-                Text(display).font(.system(size: 12).monospacedDigit()).foregroundStyle(theme.secondary)
+                Text(display).font(.system(size: 11).monospacedDigit()).foregroundStyle(theme.secondary)
             }
             BarSlider(label: title, value: $value, range: range, step: step)
         }
-        .padding(.horizontal, 13).padding(.top, 10).padding(.bottom, 7)
+        .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
     }
 }
 
-/// Label above a plain text field.
+/// Label and plain text field on one line.
 struct FieldRow: View {
     @Environment(\.theme) private var theme
     let title: String
@@ -287,16 +288,16 @@ struct FieldRow: View {
     var secure = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 11)).foregroundStyle(theme.secondary)
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 11)).foregroundStyle(theme.secondary).frame(width: 58, alignment: .leading)
             Group {
                 if secure { SecureField(title, text: $text, prompt: promptText) }
                 else { TextField(title, text: $text, prompt: promptText).autocorrectionDisabled() }
             }
             .textFieldStyle(.plain).labelsHidden()
-            .font(.system(size: 13)).foregroundStyle(theme.text)
+            .font(.system(size: 12)).foregroundStyle(theme.text)
         }
-        .padding(.horizontal, 13).padding(.vertical, 8)
+        .padding(.horizontal, 10).frame(height: 30)
     }
 
     private var promptText: Text { Text(prompt).foregroundColor(theme.text.opacity(0.45)) }
@@ -307,9 +308,9 @@ struct Caption: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).font(.system(size: 11)).foregroundStyle(theme.secondary)
+        Text(text).font(.system(size: 10)).foregroundStyle(theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 13)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10)
     }
 }
 
@@ -327,7 +328,7 @@ struct StatusIcon: View {
             case .error: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(theme.colored ? .yellow : .red)
             }
         }
-        .font(.system(size: 15))
+        .font(.system(size: 13))
         .accessibilityLabel(status.text)
     }
 }

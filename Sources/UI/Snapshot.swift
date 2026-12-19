@@ -5,23 +5,30 @@ import SwiftUI
 /// Debug-only: renders every page of the popover to PNG, with fake data and throwaway settings.
 @MainActor
 enum Snapshot {
-    static func render(to dir: String) {
-        _ = NSApplication.shared
+    private static let orange: [LightColor] = [.hsv(hue: 12, saturation: 0.8, value: 1), .hsv(hue: 345, saturation: 0.75, value: 0.9), .hsv(hue: 280, saturation: 0.7, value: 0.5)]
+
+    /// Fake settings, written before AppState exists: no observer runs and nothing reaches the bulbs.
+    private static func prepare() {
         let defaults = UserDefaults(suiteName: AppState.snapshotSuite)!
         defaults.removePersistentDomain(forName: AppState.snapshotSuite)
         let bulbs = [BulbEntry(id: "a", name: "Scrivania", host: "192.168.1.50"), BulbEntry(id: "b", name: "Comodino", host: "192.168.1.51"),
                      BulbEntry(id: "c", name: "Salotto", host: "192.168.1.52", enabled: false)]
-        // Written before AppState exists, so no observer runs and nothing reaches the bulbs.
         defaults.set(try? JSONEncoder().encode(bulbs), forKey: "bulbs")
         defaults.set(true, forKey: "syncEnabled")
         defaults.set(true, forKey: "flashOnChange")
         defaults.set("breathe", forKey: "effect")
         defaults.set("tuamail@mail.com", forKey: "tapoEmail")
-        defer { defaults.removePersistentDomain(forName: AppState.snapshotSuite) }
+    }
+
+    private static func cleanUp() { UserDefaults.standard.removePersistentDomain(forName: AppState.snapshotSuite) }
+
+    static func render(to dir: String) {
+        _ = NSApplication.shared
+        prepare()
+        defer { cleanUp() }
 
         let state = AppState()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))   // let its login check finish first
-        let orange: [LightColor] = [.hsv(hue: 12, saturation: 0.8, value: 1), .hsv(hue: 345, saturation: 0.75, value: 0.9), .hsv(hue: 280, saturation: 0.7, value: 0.5)]
         let art = cover(orange)
         let ok = ConnectionStatus.ok("Connessa")
         state.loadDemo(artwork: art, palette: orange, bulb: ok)
@@ -49,57 +56,62 @@ enum Snapshot {
         print("worst contrast of white text: \(String(format: "%.2f", worstContrast()))")
     }
 
+    // Coordinates from the top left, as in the pictures.
+    private static func mouse(_ w: NSWindow, _ points: [(Double, Double)]) {
+        for (i, p) in ([points[0]] + points + [points.last!]).enumerated() {
+            let type: NSEvent.EventType = i == 0 ? .leftMouseDown : i == points.count + 1 ? .leftMouseUp : .leftMouseDragged
+            let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: p.0, y: w.frame.height - p.1), modifierFlags: [],
+                                       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                                       eventNumber: i, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!
+            w.sendEvent(e)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        // The test windows follow the page like the real one, which resizes by itself.
+        if let host = w.contentView as? NSHostingView<HostedPopover> { w.setContentSize(host.fittingSize) }
+    }
+
     /// Real mouse events on a real window: do the hand-drawn controls respond?
     private static func interactions(_ state: AppState) {
         func with(_ page: Page, _ body: (NSWindow) -> Void) {
-            let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: PopoverView.size), styleMask: [.borderless], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: NSRect(x: 60, y: 60, width: PopoverView.width, height: 300), styleMask: [.borderless], backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: PopoverView(path: page == .home ? [] : [page]).environmentObject(state))
+            let host = NSHostingView(rootView: HostedPopover(state: state, page: page))
+            w.contentView = host
+            w.setContentSize(host.fittingSize)
             w.orderFrontRegardless()
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             body(w)
             w.close()
         }
-        // Coordinates from the top left, as in the pictures.
-        func mouse(_ w: NSWindow, _ points: [(Double, Double)]) {
-            for (i, p) in ([points[0]] + points + [points.last!]).enumerated() {
-                let type: NSEvent.EventType = i == 0 ? .leftMouseDown : i == points.count + 1 ? .leftMouseUp : .leftMouseDragged
-                let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: p.0, y: PopoverView.size.height - p.1), modifierFlags: [],
-                                           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
-                                           eventNumber: i, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)!
-                w.sendEvent(e)
-                RunLoop.main.run(until: Date().addingTimeInterval(0.03))
-            }
-            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        }
         func check(_ name: String, _ ok: Bool) { print("\(ok ? "ok  " : "FAIL") \(name)") }
 
         with(.home) { w in
-            mouse(w, [(100, 313), (120, 313), (140, 313)])
+            mouse(w, [(80, 216), (100, 216), (112, 216)])
             check("brightness drag (\(state.maxBrightness))", (45...65).contains(state.maxBrightness))
-            mouse(w, [(50, 313), (20, 313)])
+            mouse(w, [(50, 216), (15, 216)])
             check("brightness minimum (\(state.maxBrightness))", state.maxBrightness == 1)
         }
         with(.effects) { w in
-            mouse(w, [(225, 92)]); check("effect choice", state.effect == .cycle)
+            mouse(w, [(198, 65)]); check("effect choice", state.effect == .cycle)
         }
         with(.general) { w in
             let before = state.coloredBackground
-            mouse(w, [(231, 81)]); check("coloured background off/on", state.coloredBackground != before)
-            mouse(w, [(100, 285)]); check("pause choice", state.pauseBehavior == .turnOff)
+            mouse(w, [(207, 64)]); check("coloured background off/on", state.coloredBackground != before)
+            mouse(w, [(60, 219)]); check("pause choice", state.pauseBehavior == .turnOff)
         }
         with(.transition) { w in
-            mouse(w, [(225, 226)]); check("smoothness", state.fadeSmoothness == .max)
+            mouse(w, [(203, 175)]); check("smoothness", state.fadeSmoothness == .max)
         }
         with(.bulbs) { w in
-            mouse(w, [(44, 84)]); check("exclude a bulb", !state.bulbs[0].enabled)
+            mouse(w, [(33, 63)]); check("exclude a bulb", !state.bulbs[0].enabled)
         }
         with(.home) { w in
-            mouse(w, [(140, 386)]); check("sync off", !state.syncEnabled)
+            mouse(w, [(122, 253)]); check("sync off", !state.syncEnabled)
         }
         with(.home) { w in   // Altro → Generale → Sfondo colorato
             let before = state.coloredBackground
-            mouse(w, [(204, 386)]); mouse(w, [(140, 292)]); mouse(w, [(231, 81)])
+            mouse(w, [(175, 253)]); mouse(w, [(122, 220)]); mouse(w, [(207, 64)])
             check("navigation", state.coloredBackground != before)
         }
     }
@@ -133,17 +145,18 @@ enum Snapshot {
 
     /// Hosts the page in a real window, over the menu material, like MenuBarExtra does.
     private static func window(_ page: Page, _ state: AppState, _ path: String, dark: Bool) {
-        let hosting = NSHostingView(rootView: PopoverView(path: page == .home ? [] : [page]).environmentObject(state))
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: 60, y: 60), size: PopoverView.size),
+        let hosting = NSHostingView(rootView: HostedPopover(state: state, page: page))
+        let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: PopoverView.width, height: 300),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.backgroundColor = .windowBackgroundColor
         window.contentView = hosting
+        window.setContentSize(hosting.fittingSize)
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         let fitting = hosting.fittingSize
-        if fitting != PopoverView.size { print("SIZE \(path): \(fitting)") }
+        print("\((path as NSString).lastPathComponent): \(Int(fitting.width))×\(Int(fitting.height))")
         // The window server's own picture includes Liquid Glass; cacheDisplay is the fallback.
         if let image = capture(window) {
             try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
@@ -162,5 +175,11 @@ enum Snapshot {
         let create = unsafeBitCast(symbol, to: Create.self)
         return create(.null, 1 << 3, UInt32(window.windowNumber), 1)?.takeRetainedValue()   // including this window, no framing
     }
+}
+
+private struct HostedPopover: View {
+    let state: AppState
+    let page: Page
+    var body: some View { PopoverView(path: page == .home ? [] : [page]).environmentObject(state) }
 }
 #endif

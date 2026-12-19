@@ -152,7 +152,7 @@ I livelli SVG (`bulb`, `base`, `label`, `grooves`, `disc`, `halo`, `backlight`) 
 
 ## Uso
 
-Il menu si apre dall'icona nella barra dei menu. Le pagine hanno tutte la stessa dimensione e si torna indietro con la freccia o con Esc.
+Il menu si apre dall'icona nella barra dei menu. Ogni pagina è alta quanto il suo contenuto e si torna indietro con la freccia o con Esc.
 
 1. Apri **⋯ → Account → Spotify**, inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
 2. In **⋯ → Account → Tapo** inserisci email e password, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.

@@ -68,19 +68,18 @@ struct EffectsPage: View {
             HStack(alignment: .top) {
                 ForEach(LightEffect.allCases) { effect in
                     let isOn = state.effect == effect
-                    VStack(spacing: 7) {
-                        RoundButton(symbol: effect.symbol, label: effect.shortLabel, size: 56, isOn: isOn) {
+                    VStack(spacing: 4) {
+                        RoundButton(symbol: effect.symbol, label: effect.shortLabel, size: 40, isOn: isOn) {
                             state.effect = effect
                         }
                         .accessibilityAddTraits(isOn ? .isSelected : [])
-                        Text(effect.shortLabel).font(.system(size: 12, weight: .medium))
+                        Text(effect.shortLabel).font(.system(size: 11, weight: .medium))
                             .foregroundStyle(isOn ? theme.text : theme.secondary)
                             .accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.vertical, 6)
             switch state.effect {
             case .none: EmptyView()
             case .breathe:
@@ -123,8 +122,7 @@ struct TransitionPage: View {
                 }
                 Caption("Morbidezza")
                 Segments(options: FadeSmoothness.allCases.map { ($0, $0.label) }, selection: $state.fadeSmoothness)
-                preview
-                Caption("Ogni fascia è un passaggio intermedio inviato alla lampadina.")
+                preview.help("Ogni fascia è un passaggio intermedio inviato alla lampadina")
             }
         }
     }
@@ -132,7 +130,7 @@ struct TransitionPage: View {
     /// The real steps the bulb goes through, from one colour to another.
     private var preview: some View {
         let steps = max(1, Int((state.fadeDuration * state.fadeSmoothness.stepsPerSecond).rounded()))
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
         return Canvas { context, size in
             let from = (r: 1.0, g: 0.45, b: 0.32), to = (r: 0.25, g: 0.5, b: 1.0)
             for i in 0...steps {
@@ -143,7 +141,7 @@ struct TransitionPage: View {
                                                 blue: from.b + (to.b - from.b) * t)))
             }
         }
-        .frame(height: 54)
+        .frame(height: 26)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8))
         .accessibilityHidden(true)
@@ -160,6 +158,27 @@ struct BulbsPage: View {
 
     var body: some View {
         PageLayout(title: "Lampadine", back: back) {
+            // A scroll view has no height of its own, so it is used only for long lists.
+            if state.bulbs.count + state.discovered.count > 8 {
+                ScrollView(.vertical, showsIndicators: false) { VStack(spacing: 8) { lists }.frame(width: PopoverView.contentWidth) }
+                    .frame(width: PopoverView.contentWidth, height: 340)
+            } else {
+                lists
+            }
+        } footer: {
+            HStack(spacing: 8) {
+                CapsuleButton(symbol: "magnifyingglass", title: state.isDiscovering ? "Cerco…" : "Cerca") { state.discoverBulbs() }
+                    .disabled(state.isDiscovering || !state.helperInstalled)
+                    .help(state.helperInstalled ? "Trova le lampadine Tapo nella rete locale" : "Installa prima i componenti Python")
+                CapsuleButton(symbol: "plus", title: "Aggiungi") {
+                    state.addBulb()
+                    if let id = state.bulbs.last?.id { open(.bulb(id)) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var lists: some View {
             if state.bulbs.isEmpty {
                 Caption("Nessuna lampadina. Cercale nella rete di casa o aggiungine una con il suo IP.")
             } else {
@@ -186,29 +205,18 @@ struct BulbsPage: View {
                     }
                 }
             }
-        } footer: {
-            HStack(spacing: 8) {
-                CapsuleButton(symbol: "magnifyingglass", title: state.isDiscovering ? "Cerco…" : "Cerca") { state.discoverBulbs() }
-                    .disabled(state.isDiscovering || !state.helperInstalled)
-                    .help(state.helperInstalled ? "Trova le lampadine Tapo nella rete locale" : "Installa prima i componenti Python")
-                CapsuleButton(symbol: "plus", title: "Aggiungi") {
-                    state.addBulb()
-                    if let id = state.bulbs.last?.id { open(.bulb(id)) }
-                }
-            }
-        }
     }
 
     private func row(_ bulb: Binding<BulbEntry>) -> some View {
         let b = bulb.wrappedValue
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             Button {
                 bulb.wrappedValue.enabled.toggle()
                 state.reconnectBulb()
             } label: {
-                Image(systemName: b.enabled ? "lightbulb.fill" : "lightbulb").font(.system(size: 15))
+                Image(systemName: b.enabled ? "lightbulb.fill" : "lightbulb").font(.system(size: 11))
                     .foregroundStyle(b.enabled ? theme.onInk : theme.text)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 25, height: 25)
                     .background(Circle().fill(b.enabled ? theme.on : theme.track))
             }
             .buttonStyle(PressStyle())
@@ -217,20 +225,20 @@ struct BulbsPage: View {
             Button { open(.bulb(b.id)) } label: {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(b.name.isEmpty ? "Senza nome" : b.name).font(.system(size: 13, weight: .medium))
+                        Text(b.name.isEmpty ? "Senza nome" : b.name).font(.system(size: 12, weight: .medium))
                             .foregroundStyle(theme.text)
-                        Text(subtitle(b)).font(.system(size: 11)).foregroundStyle(theme.secondary)
+                        Text(subtitle(b)).font(.system(size: 10)).foregroundStyle(theme.secondary)
                     }
                     .lineLimit(1)
                     Spacer(minLength: 4)
                     if let problem = problem(b) { StatusIcon(status: problem) }
                     Chevron()
                 }
-                .frame(height: 52)
+                .frame(height: 37)
             }
             .buttonStyle(PressStyle())
         }
-        .padding(.horizontal, 11)
+        .padding(.leading, 8).padding(.trailing, 10)
     }
 
     private func problem(_ b: BulbEntry) -> ConnectionStatus? {
@@ -250,10 +258,10 @@ struct BulbsPage: View {
         let owner: String? = state.isOwnedByMainAccount(found).map { $0 ? "Del tuo account" : "Di un altro account" }
         return Row(symbol: "lightbulb", title: found.host, detail: [found.model, owner].compactMap { $0 }.joined(separator: " · ")) {
             if added {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 16)).help("Già aggiunta")
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).help("Già aggiunta")
             } else {
                 Button { state.addBulb(host: found.host, model: found.model); state.reconnectBulb() } label: {
-                    Image(systemName: "plus.circle").font(.system(size: 18)).foregroundStyle(theme.text)
+                    Image(systemName: "plus.circle").font(.system(size: 15)).foregroundStyle(theme.text)
                 }
                 .buttonStyle(PressStyle())
                 .help("Aggiungi \(found.host)")
@@ -280,7 +288,7 @@ struct BulbPage: View {
                 Card {
                     FieldRow(title: "Nome", prompt: "Scrivania", text: bulb.name)
                     Separator()
-                    FieldRow(title: "Indirizzo IP", prompt: "192.168.1.50", text: bulb.host)
+                    FieldRow(title: "IP", prompt: "192.168.1.50", text: bulb.host)
                 }
                 Card {
                     Row(title: "Altro account Tapo") { Switch(label: "Altro account Tapo", isOn: bulb.ownAccount) }
@@ -335,8 +343,8 @@ struct AccountPage: View {
                 Row(title: "Python") {
                     Button { state.installHelper() } label: {
                         Text(state.isInstallingHelper ? "Installo…" : state.helperInstalled ? "Reinstalla" : "Installa")
-                            .font(.system(size: 12, weight: .medium))
-                            .padding(.horizontal, 10).frame(height: 24)
+                            .font(.system(size: 11, weight: .medium))
+                            .padding(.horizontal, 8).frame(height: 20)
                             .glass(Capsule())
                     }
                     .buttonStyle(PressStyle())
@@ -357,7 +365,7 @@ struct SpotifyPage: View {
             if case .error(let m) = state.spotifyStatus {
                 Card { Row(symbol: "exclamationmark.triangle.fill", title: "Problema", detail: m) { EmptyView() } }
             }
-            Card { FieldRow(title: "Client ID", prompt: "Dalla dashboard di Spotify", text: $state.clientID) }
+            Card { FieldRow(title: "Client ID", prompt: "Dalla dashboard", text: $state.clientID) }
             Caption("Nella dashboard usa questo Redirect URI:")
             Card {
                 Row(title: SpotifyAuth.redirectURI) {
@@ -424,10 +432,10 @@ struct GeneralPage: View {
                     let isOn = state.pauseBehavior == option
                     Button { state.pauseBehavior = option } label: {
                         Row(title: option.label) {
-                            Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)).opacity(isOn ? 1 : 0)
+                            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).opacity(isOn ? 1 : 0)
                         }
                     }
-                    .buttonStyle(PressStyle(radius: 16))
+                    .buttonStyle(PressStyle(radius: 12))
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                     if option != PauseBehavior.allCases.last { Separator() }
                 }

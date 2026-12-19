@@ -4,7 +4,7 @@ enum Page: Hashable {
     case home, effects, more, bulbs, bulb(String), transition, calibration, account, spotify, tapo, general
 }
 
-/// The menu bar popover: one fixed size for every page, so it never resizes or clips.
+/// The menu bar popover: fixed width, each page as tall as its content.
 struct PopoverView: View {
     @EnvironmentObject private var state: AppState
     @Environment(\.colorScheme) private var systemScheme
@@ -12,18 +12,23 @@ struct PopoverView: View {
 
     init(path: [Page] = []) { _path = State(initialValue: path) }
 
-    static let size = CGSize(width: 280, height: 432)
-    static let margin: CGFloat = 16
-    static let contentWidth = size.width - 2 * margin
+    static let width: CGFloat = 244
+    static let margin: CGFloat = 12
+    static let contentWidth = width - 2 * margin
 
     var body: some View {
         let theme = Theme(colored: state.coloredBackground, palette: state.palette)
         content
-            .frame(width: Self.size.width, height: Self.size.height)
+            .frame(width: Self.width)
+            // Definite height: MenuBarExtra resizes its window only for a size it can compute.
+            .fixedSize(horizontal: false, vertical: true)
             .background {
                 if theme.colored {
                     LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
                         .ignoresSafeArea()
+                } else {
+                    // The menu's glass alone lets the wallpaper through and text gets lost on it.
+                    Color(nsColor: .windowBackgroundColor).opacity(0.72).ignoresSafeArea()
                 }
             }
             .background {
@@ -33,7 +38,6 @@ struct PopoverView: View {
             .environment(\.theme, theme)
             .environment(\.colorScheme, theme.colored ? .dark : systemScheme)
             .tint(theme.colored ? .white : .accentColor)
-            .animation(.easeInOut(duration: 0.18), value: path)
     }
 
     @ViewBuilder private var content: some View {
@@ -55,7 +59,7 @@ struct PopoverView: View {
     }
 }
 
-/// Page with a back button, scrolling content and optional buttons pinned at the bottom.
+/// Page with a back button and optional buttons at the bottom.
 struct PageLayout<Content: View, Footer: View>: View {
     @Environment(\.theme) private var theme
     let title: String
@@ -64,21 +68,17 @@ struct PageLayout<Content: View, Footer: View>: View {
     @ViewBuilder let footer: Footer
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             ZStack {
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
-                    .lineLimit(1).padding(.horizontal, 38).accessibilityAddTraits(.isHeader)
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
+                    .lineLimit(1).padding(.horizontal, 30).accessibilityAddTraits(.isHeader)
                 HStack {
-                    RoundButton(symbol: "chevron.left", label: "Indietro", size: 30, action: back)
+                    RoundButton(symbol: "chevron.left", label: "Indietro", size: 24, action: back)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
                 }
             }
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 12) { content }.frame(width: PopoverView.contentWidth)
-            }
-            .frame(width: PopoverView.contentWidth)
-            .frame(maxHeight: .infinity)
+            content
             footer
         }
         .padding(PopoverView.margin)
@@ -102,52 +102,49 @@ struct HomePage: View {
         let notice = Notice(state)
         VStack(spacing: 0) {
             // The notice takes its room from the cover: the popover keeps its size.
-            artwork(side: notice == nil ? 188 : 132).padding(.top, 22)
+            artwork(side: notice == nil ? 120 : 92).padding(.top, 14)
             Text(state.track?.title ?? "Nessun brano")
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
-                .padding(.top, 16)
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
+                .padding(.top, 10)
             Text(state.track?.artist ?? "Avvia la musica su Spotify")
-                .font(.system(size: 13)).foregroundStyle(theme.secondary)
-                .padding(.top, 1)
-            ColorPill().padding(.top, 9)
-            HStack(spacing: 10) {
+                .font(.system(size: 12)).foregroundStyle(theme.secondary)
+            ColorPill().padding(.top, 6)
+            HStack(spacing: 8) {
                 Image(systemName: "sun.min.fill").accessibilityHidden(true)
                 BarSlider(label: "Luminosità", value: $state.maxBrightness, range: 1...100)
-                Text("\(Int(state.maxBrightness.rounded()))%").monospacedDigit().frame(width: 34, alignment: .trailing)
+                Text("\(Int(state.maxBrightness.rounded()))%").monospacedDigit().frame(width: 32, alignment: .trailing)
             }
-            .font(.system(size: 12)).foregroundStyle(theme.secondary)
-            .padding(.horizontal, 8).padding(.top, 10)
+            .font(.system(size: 11)).foregroundStyle(theme.secondary)
+            .padding(.horizontal, 4).padding(.top, 6)
             .help("Luminosità delle lampadine, come nell'app Tapo")
-            Spacer(minLength: 0)
-            if let notice { NoticeView(notice: notice) { open(notice.page) } }
-            Spacer(minLength: 0)
-            HStack(spacing: 18) {
-                RoundButton(symbol: "wand.and.rays", label: "Effetti") { open(.effects) }
+            if let notice { NoticeView(notice: notice) { open(notice.page) }.padding(.top, 6) }
+            HStack(spacing: 16) {
+                RoundButton(symbol: "wand.and.rays", label: "Effetti", size: 32) { open(.effects) }
                 RoundButton(symbol: state.syncEnabled ? "lightbulb.fill" : "lightbulb",
                             label: state.syncEnabled ? "Spegni la sincronizzazione" : "Accendi la sincronizzazione",
-                            size: 52, isOn: state.syncEnabled) { state.syncEnabled.toggle() }
-                RoundButton(symbol: "ellipsis", label: "Altro") { open(.more) }
+                            size: 42, isOn: state.syncEnabled) { state.syncEnabled.toggle() }
+                RoundButton(symbol: "ellipsis", label: "Altro", size: 32) { open(.more) }
             }
-            .padding(.bottom, 20)
+            .padding(.top, 8).padding(.bottom, 14)
         }
         .lineLimit(1)
         .padding(.horizontal, PopoverView.margin)
     }
 
     private func artwork(side: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return ZStack {
             if let art = state.artwork {
                 Image(nsImage: art).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
             } else {
                 theme.surface
-                Image(systemName: "music.note").font(.system(size: 44)).foregroundStyle(theme.secondary)
+                Image(systemName: "music.note").font(.system(size: 34)).foregroundStyle(theme.secondary)
             }
         }
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
-        .shadow(color: .black.opacity(state.artwork == nil ? 0 : theme.colored ? 0.35 : 0.22), radius: 14, y: 7)
+        .shadow(color: .black.opacity(state.artwork == nil ? 0 : theme.colored ? 0.35 : 0.22), radius: 9, y: 4)
         .accessibilityHidden(true)
     }
 }
@@ -168,19 +165,17 @@ private struct ColorPill: View {
                 Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
             } label: {
                 HStack(spacing: 6) {
-                    Circle().fill(Color(nsColor: color.nsColor)).frame(width: 10, height: 10)
+                    Circle().fill(Color(nsColor: color.nsColor)).frame(width: 9, height: 9)
                         .overlay(Circle().strokeBorder(theme.text.opacity(0.5), lineWidth: 0.8))
-                    Text(copied ? "Copiato" : hex).font(.system(size: 11, weight: .medium).monospaced())
+                    Text(copied ? "Copiato" : hex).font(.system(size: 10, weight: .medium).monospaced())
                         .foregroundStyle(theme.text)
                 }
-                .padding(.horizontal, 9).frame(height: 22)
+                .padding(.horizontal, 8).frame(height: 20)
                 .glass(Capsule())
             }
             .buttonStyle(PressStyle())
             .help("RGB \(rgb.r) · \(rgb.g) · \(rgb.b)\nLampadina: \(bulbText(color))\nClic per copiare il codice HEX")
             .accessibilityLabel("Colore \(hex), copia")
-        } else {
-            Color.clear.frame(height: 22)
         }
     }
 
@@ -233,8 +228,8 @@ private struct NoticeView: View {
                 Spacer(minLength: 0)
                 Chevron()
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .glass(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(PressStyle())
         .help(notice.text)

@@ -11,7 +11,7 @@ struct Theme {
     var on: Color { colored ? .white.opacity(0.95) : .accentColor }
     var onInk: Color { colored ? ink : .white }
     var text: Color { colored ? .white : .primary }
-    var secondary: Color { colored ? .white.opacity(0.8) : .secondary }
+    var secondary: Color { colored ? .white.opacity(0.8) : .primary.opacity(0.68) }
     var track: Color { colored ? .white.opacity(0.24) : .primary.opacity(0.14) }
     var bar: Color { colored ? .white.opacity(0.95) : .accentColor }
     var surface: Color { colored ? .white.opacity(0.11) : .primary.opacity(0.055) }
