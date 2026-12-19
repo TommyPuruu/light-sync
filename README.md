@@ -138,10 +138,12 @@ Test dell'estrazione del colore su immagini qualsiasi:
 
 ### Icona dell'app
 
-L'icona (cornice nera, schermo viola, vinile e lampadina) è disegnata da `Tools/make_icon.swift` con CoreGraphics: è un disegno originale, perché la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per rigenerarla:
+L'icona è un documento di Icon Composer, `Sources/AppIcon.icon`: una lampadina con un'onda sonora al posto del filamento, in stile Liquid Glass. Ha due aspetti: chiaro (sfondo viola, lampadina bianca) e scuro (sfondo nero, lampadina viola, onda chiara). Le varianti trasparente e colorata le genera macOS. Xcode produce anche `AppIcon.icns` per macOS 13–15.
+
+I tre livelli (`bulb.svg`, `base.svg`, `wave.svg`) sono vettoriali disegnati a mano: la licenza degli SF Symbols ne vieta l'uso nelle icone delle app. Per modificarla apri `Sources/AppIcon.icon` con Icon Composer (in `Xcode.app/Contents/Applications`). Per un'anteprima da Terminale:
 
 ```bash
-swift Tools/make_icon.swift Sources/Assets.xcassets/AppIcon.appiconset
+"$DEVELOPER_DIR/../Applications/Icon Composer.app/Contents/Executables/ictool" Sources/AppIcon.icon --export-image --output-file icona-scura.png --platform macOS --rendition Dark --width 1024 --height 1024 --scale 1
 ```
 
 ## Uso
