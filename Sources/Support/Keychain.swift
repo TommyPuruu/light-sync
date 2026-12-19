@@ -14,6 +14,9 @@ enum Keychain {
     }
 
     static func data(for account: Account) -> Data? {
+        #if DEBUG
+        if CommandLine.arguments.contains("--snapshot") { return nil }   // never read secrets for previews
+        #endif
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,

@@ -1,305 +1,242 @@
 import SwiftUI
 
+enum Page: Hashable {
+    case home, effects, more, bulbs, bulb(String), transition, calibration, account, spotify, tapo, general
+}
+
+/// The menu bar popover: one fixed size for every page, so it never resizes or clips.
 struct PopoverView: View {
     @EnvironmentObject private var state: AppState
-    enum Page { case main, settings, calibration }
-    @State private var page: Page
+    @Environment(\.colorScheme) private var systemScheme
+    @State private var path: [Page]
 
-    init(startPage: Page = .main) { _page = State(initialValue: startPage) }
+    init(path: [Page] = []) { _path = State(initialValue: path) }
 
-    static let margin: CGFloat = 14
-    static let contentWidth: CGFloat = 330 - 2 * margin
-    /// Fits the smallest built-in displays with the menu bar and Dock visible.
-    static let settingsHeight: CGFloat = 480
+    static let size = CGSize(width: 280, height: 432)
+    static let margin: CGFloat = 16
+    static let contentWidth = size.width - 2 * margin
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            switch page {
-            case .main:
-                NowPlayingCard()
-                ControlsCard()
-                StatusCard()
-            case .settings:
-                // The scroll view needs a definite size: with a flexible one, MenuBarExtra laid
-                // it out as wide as the window (content shifted left and clipped) and did not
-                // grow the window when this page opened. No scroll bar: with a mouse attached
-                // it is always visible and would take ~15 pt from the content.
-                ScrollView {
-                    SettingsView(openCalibration: { page = .calibration })
-                        .frame(width: Self.contentWidth)
-                }
-                .scrollIndicators(.never)
-                .frame(width: Self.contentWidth, height: Self.settingsHeight)
-            case .calibration:
-                CalibrationView(done: { page = .settings })
-            }
-        }
-        .frame(width: Self.contentWidth)
-        .padding(Self.margin)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            if page != .main {
-                IconButton(symbol: "chevron.backward", help: "Indietro") {
-                    page = page == .calibration ? .settings : .main
+        let theme = Theme(colored: state.coloredBackground, palette: state.palette)
+        content
+            .frame(width: Self.size.width, height: Self.size.height)
+            .background {
+                if theme.colored {
+                    LinearGradient(colors: theme.gradient, startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .ignoresSafeArea()
                 }
             }
-            Text(title).font(.headline)
-            Spacer()
-            if page == .main {
-                IconButton(symbol: "arrow.clockwise", help: "Aggiorna e applica le modifiche") { state.refresh() }
-                IconButton(symbol: "gearshape", help: "Impostazioni") { page = .settings }
+            .background {
+                // ⌘R: check Spotify now and re-send the colour.
+                Button("Aggiorna") { state.refresh() }.keyboardShortcut("r").opacity(0).accessibilityHidden(true)
             }
-            IconButton(symbol: "power", help: "Esci da Light Sync") { NSApp.terminate(nil) }
-        }
+            .environment(\.theme, theme)
+            .environment(\.colorScheme, theme.colored ? .dark : systemScheme)
+            .tint(theme.colored ? .white : .accentColor)
+            .animation(.easeInOut(duration: 0.18), value: path)
     }
 
-    private var title: String {
-        switch page {
-        case .main: "Light Sync"
-        case .settings: "Impostazioni"
-        case .calibration: "Calibrazione colori"
+    @ViewBuilder private var content: some View {
+        let open: (Page) -> Void = { path.append($0) }
+        let back: () -> Void = { if !path.isEmpty { path.removeLast() } }
+        switch path.last ?? .home {
+        case .home: HomePage(open: open)
+        case .effects: EffectsPage(back: back)
+        case .more: MorePage(back: back, open: open)
+        case .bulbs: BulbsPage(back: back, open: open)
+        case .bulb(let id): BulbPage(id: id, back: back).id(id)
+        case .transition: TransitionPage(back: back)
+        case .calibration: CalibrationPage(back: back)
+        case .account: AccountPage(back: back, open: open)
+        case .spotify: SpotifyPage(back: back)
+        case .tapo: TapoPage(back: back)
+        case .general: GeneralPage(back: back)
         }
     }
 }
 
-// MARK: - Cards
-
-private struct NowPlayingCard: View {
-    @EnvironmentObject private var state: AppState
+/// Page with a back button, scrolling content and optional buttons pinned at the bottom.
+struct PageLayout<Content: View, Footer: View>: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let back: () -> Void
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            artwork
-            VStack(alignment: .leading, spacing: 3) {
-                Text(state.track?.title ?? "Nessun brano")
-                    .font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                Text(state.track?.artist ?? "Avvia la musica su Spotify")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                Spacer(minLength: 4)
-                ColorDetails()
+        VStack(spacing: 12) {
+            ZStack {
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(theme.text)
+                    .lineLimit(1).padding(.horizontal, 38).accessibilityAddTraits(.isHeader)
+                HStack {
+                    RoundButton(symbol: "chevron.left", label: "Indietro", size: 30, action: back)
+                        .keyboardShortcut(.cancelAction)
+                    Spacer()
+                }
             }
-            Spacer(minLength: 0)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 12) { content }.frame(width: PopoverView.contentWidth)
+            }
+            .frame(width: PopoverView.contentWidth)
+            .frame(maxHeight: .infinity)
+            footer
         }
-        .frame(height: 96)
-        .card()
+        .padding(PopoverView.margin)
+    }
+}
+
+extension PageLayout where Footer == EmptyView {
+    init(title: String, back: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+        self.init(title: title, back: back, content: content, footer: { EmptyView() })
+    }
+}
+
+// MARK: - Home
+
+struct HomePage: View {
+    @EnvironmentObject private var state: AppState
+    @Environment(\.theme) private var theme
+    let open: (Page) -> Void
+
+    var body: some View {
+        let notice = Notice(state)
+        VStack(spacing: 0) {
+            // The notice takes its room from the cover: the popover keeps its size.
+            artwork(side: notice == nil ? 188 : 132).padding(.top, 22)
+            Text(state.track?.title ?? "Nessun brano")
+                .font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.text)
+                .padding(.top, 16)
+            Text(state.track?.artist ?? "Avvia la musica su Spotify")
+                .font(.system(size: 13)).foregroundStyle(theme.secondary)
+                .padding(.top, 1)
+            ColorPill().padding(.top, 9)
+            HStack(spacing: 10) {
+                Image(systemName: "sun.min.fill").accessibilityHidden(true)
+                BarSlider(label: "Luminosità", value: $state.maxBrightness, range: 1...100)
+                Text("\(Int(state.maxBrightness.rounded()))%").monospacedDigit().frame(width: 34, alignment: .trailing)
+            }
+            .font(.system(size: 12)).foregroundStyle(theme.secondary)
+            .padding(.horizontal, 8).padding(.top, 10)
+            .help("Luminosità delle lampadine, come nell'app Tapo")
+            Spacer(minLength: 0)
+            if let notice { NoticeView(notice: notice) { open(notice.page) } }
+            Spacer(minLength: 0)
+            HStack(spacing: 18) {
+                RoundButton(symbol: "wand.and.rays", label: "Effetti") { open(.effects) }
+                RoundButton(symbol: state.syncEnabled ? "lightbulb.fill" : "lightbulb",
+                            label: state.syncEnabled ? "Spegni la sincronizzazione" : "Accendi la sincronizzazione",
+                            size: 52, isOn: state.syncEnabled) { state.syncEnabled.toggle() }
+                RoundButton(symbol: "ellipsis", label: "Altro") { open(.more) }
+            }
+            .padding(.bottom, 20)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, PopoverView.margin)
     }
 
-    private var artwork: some View {
-        Group {
+    private func artwork(side: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return ZStack {
             if let art = state.artwork {
                 Image(nsImage: art).resizable().interpolation(.medium).aspectRatio(contentMode: .fill)
             } else {
-                ZStack {
-                    Color.primary.opacity(0.06)
-                    Image(systemName: "music.note").font(.system(size: 24)).foregroundStyle(.tertiary)
-                }
+                theme.surface
+                Image(systemName: "music.note").font(.system(size: 44)).foregroundStyle(theme.secondary)
             }
         }
-        .frame(width: 96, height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color.primary.opacity(0.08)))
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(state.artwork == nil ? 0 : theme.colored ? 0.35 : 0.22), radius: 14, y: 7)
+        .accessibilityHidden(true)
     }
-
 }
 
-/// The colour being shown: swatch, HEX (copyable), RGB, and what the bulb actually receives.
-private struct ColorDetails: View {
+/// Colour on the bulb: HEX, copied with a click. RGB and the bulb's values are in the tooltip.
+private struct ColorPill: View {
     @EnvironmentObject private var state: AppState
+    @Environment(\.theme) private var theme
     @State private var copied = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(state.color.map { Color(nsColor: $0.nsColor) } ?? Color.primary.opacity(0.1))
-                    .frame(width: 14, height: 14)
-                    .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(Color.primary.opacity(0.15)))
-                Text(hex).font(srgb == nil ? .system(size: 11) : .system(size: 11, weight: .semibold).monospaced())
-                    .foregroundStyle(srgb == nil ? .secondary : .primary)
-                if state.color != nil {
-                    Button { copy() } label: {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10))
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Copia il codice HEX")
+        if let color = state.color, let rgb = Self.rgb(color) {
+            let hex = String(format: "#%02X%02X%02X", rgb.r, rgb.g, rgb.b)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(hex, forType: .string)
+                copied = true
+                Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
+            } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(Color(nsColor: color.nsColor)).frame(width: 10, height: 10)
+                        .overlay(Circle().strokeBorder(theme.text.opacity(0.5), lineWidth: 0.8))
+                    Text(copied ? "Copiato" : hex).font(.system(size: 11, weight: .medium).monospaced())
+                        .foregroundStyle(theme.text)
                 }
+                .padding(.horizontal, 9).frame(height: 22)
+                .glass(Capsule())
             }
-            Text(rgb).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
-            Label(bulbText, systemImage: "lightbulb.fill")
-                .font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
-                .labelStyle(CompactLabel())
-                .help("Valori inviati alla lampadina: tonalità calibrata · saturazione · luminosità")
+            .buttonStyle(PressStyle())
+            .help("RGB \(rgb.r) · \(rgb.g) · \(rgb.b)\nLampadina: \(bulbText(color))\nClic per copiare il codice HEX")
+            .accessibilityLabel("Colore \(hex), copia")
+        } else {
+            Color.clear.frame(height: 22)
         }
-        .lineLimit(1)
     }
 
-    private var srgb: (r: Int, g: Int, b: Int)? {
-        guard let c = state.color?.nsColor.usingColorSpace(.sRGB) else { return nil }
+    private static func rgb(_ color: LightColor) -> (r: Int, g: Int, b: Int)? {
+        guard let c = color.nsColor.usingColorSpace(.sRGB) else { return nil }
         return (Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()),
                 Int((c.blueComponent * 255).rounded()))
     }
 
-    private var hex: String {
-        guard let c = srgb else { return "Nessun colore" }
-        return String(format: "#%02X%02X%02X", c.r, c.g, c.b)
+    private func bulbText(_ color: LightColor) -> String {
+        if let v = state.bulbHSV(color) { return "H \(v[0])° · S \(v[1])% · L \(v[2])%" }
+        return "bianco caldo 2700 K · \(Int(min(50, state.maxBrightness)))%"
     }
+}
 
-    private var rgb: String {
-        guard let c = srgb else { return "RGB –" }
-        return "RGB \(c.r) · \(c.g) · \(c.b)"
-    }
+/// The one problem worth showing, with the page that fixes it. Nothing when all is well.
+@MainActor
+struct Notice {
+    let text: String
+    let page: Page
 
-    private var bulbText: String {
-        switch state.color {
-        case let c? where state.bulbHSV(c) != nil:
-            let v = state.bulbHSV(c)!
-            return "H \(v[0])° · S \(v[1])% · L \(v[2])%"
-        case .warmWhite?: return "Bianco caldo 2700 K · \(Int(min(50, state.maxBrightness)))%"
-        default: return "Lampada –"
+    init?(_ state: AppState) {
+        if !state.isLoggedIn { self.init("Accedi a Spotify", .spotify); return }
+        if state.isInstallingHelper { self.init("Installazione dei componenti Python…", .account); return }
+        if !state.helperInstalled { self.init("Installa i componenti Python", .account); return }
+        guard state.syncEnabled else { return nil }
+        switch (state.bulbStatus, state.spotifyStatus) {
+        case (.error(let m), _), (.warning(let m), _):
+            self.init(m, m.contains("email o password") || m.contains("Credenziali") ? .tapo : .bulbs)
+        case (_, .error(let m)), (_, .warning(let m)): self.init(m, .spotify)
+        default: return nil
         }
     }
 
-    private func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(hex, forType: .string)
-        copied = true
-        Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }
-    }
+    private init(_ text: String, _ page: Page) { self.text = text; self.page = page }
 }
 
-/// Icon + text with a tight gap, for small caption rows.
-private struct CompactLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 4) { configuration.icon.font(.system(size: 9)); configuration.title }
-    }
-}
-
-private struct ControlsCard: View {
-    @EnvironmentObject private var state: AppState
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Label("Sincronizzazione", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.system(size: 13))
-                Spacer()
-                Toggle("", isOn: $state.syncEnabled).toggleStyle(.switch).labelsHidden().controlSize(.small)
-            }
-            HStack(spacing: 8) {
-                Image(systemName: "sun.min").foregroundStyle(.secondary)
-                Slider(value: $state.maxBrightness, in: 1...100)
-                Image(systemName: "sun.max").foregroundStyle(.secondary)
-                Text("\(Int(state.maxBrightness))%")
-                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
-                    .frame(width: 34, alignment: .trailing)
-            }
-            .help("Luminosità massima della lampadina")
-            Picker("", selection: $state.effect) {
-                Label("Fisso", systemImage: "circle.fill").tag(LightEffect.none)
-                Label("Respiro", systemImage: "wind").tag(LightEffect.breathe)
-                Label("Ciclo", systemImage: "circle.hexagongrid.fill").tag(LightEffect.cycle)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-            .help("Effetto della luce")
-        }
-        .card()
-    }
-}
-
-private struct StatusCard: View {
-    @EnvironmentObject private var state: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            StatusRow(symbol: "music.note", title: "Spotify", status: state.spotifyStatus)
-            StatusRow(symbol: state.bulbs.count > 1 ? "lightbulb.2" : "lightbulb",
-                      title: state.bulbs.count > 1 ? "Lampadine" : "Lampadina", status: state.bulbStatus)
-            if !state.isLoggedIn || !state.helperInstalled {
-                HStack {
-                    if !state.isLoggedIn {
-                        Button { state.login() } label: { Label("Accedi a Spotify", systemImage: "person.crop.circle") }
-                            .disabled(state.clientID.isEmpty)
-                    }
-                    if !state.helperInstalled {
-                        Button { state.installHelper() } label: {
-                            Label(state.isInstallingHelper ? "Installazione…" : "Installa Python", systemImage: "arrow.down.circle")
-                        }
-                        .disabled(state.isInstallingHelper)
-                    }
-                }
-                .controlSize(.small)
-                if state.clientID.isEmpty {
-                    Text("Inserisci il Client ID nelle impostazioni.").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-}
-
-struct StatusRow: View {
-    let symbol: String
-    let title: String
-    let status: ConnectionStatus
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol).frame(width: 16).foregroundStyle(.secondary)
-            Text(title).font(.system(size: 12, weight: .medium))
-            Spacer(minLength: 6)
-            Text(status.text).font(.system(size: 12)).foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing).lineLimit(2)
-            StatusIcon(status: status)
-        }
-    }
-}
-
-struct StatusIcon: View {
-    let status: ConnectionStatus
-
-    var body: some View {
-        switch status {
-        case .off: Image(systemName: "minus.circle").foregroundStyle(.tertiary)
-        case .connecting: Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
-        case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .warning: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-        case .error: Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-        }
-    }
-}
-
-// MARK: - Building blocks
-
-struct IconButton: View {
-    let symbol: String
-    let help: String
+private struct NoticeView: View {
+    @Environment(\.theme) private var theme
+    let notice: Notice
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 24, height: 22)
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(theme.colored ? .yellow : .orange)
+                Text(notice.text).font(.system(size: 11, weight: .medium)).foregroundStyle(theme.text)
+                    .lineLimit(4).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Chevron()
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .glass(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.borderless)
-        .help(help)
-    }
-}
-
-extension View {
-    /// Subtle grouped background, like the cards in Control Center.
-    func card() -> some View {
-        padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.045)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.primary.opacity(0.06)))
+        .buttonStyle(PressStyle())
+        .help(notice.text)
     }
 }

@@ -132,6 +132,8 @@ final class AppState: ObservableObject {
     @Published private(set) var discovered: [DiscoveredBulb] = []
     @Published private(set) var isDiscovering = false
     @Published var tapoEmail: String { didSet { defaults.set(tapoEmail, forKey: "tapoEmail") } }
+    /// Popover background made from the cover's colours (off = standard macOS material).
+    @Published var coloredBackground: Bool { didSet { defaults.set(coloredBackground, forKey: "coloredBackground") } }
     @Published var launchAtLogin: Bool {
         didSet {
             guard launchAtLogin != (SMAppService.mainApp.status == .enabled) else { return }
@@ -140,7 +142,14 @@ final class AppState: ObservableObject {
         }
     }
 
-    private let defaults = UserDefaults.standard
+    private let defaults = AppState.store
+    /// The user's settings; `--snapshot` uses throwaway ones so it never touches the real ones.
+    private static var store: UserDefaults {
+        #if DEBUG
+        if CommandLine.arguments.contains("--snapshot") { return UserDefaults(suiteName: snapshotSuite)! }
+        #endif
+        return .standard
+    }
     private let spotify: SpotifyClient
     private let bridge = TapoBridge()
     private var pollTask: Task<Void, Never>?
@@ -171,7 +180,7 @@ final class AppState: ObservableObject {
     static let parkHelperAfter: TimeInterval = 600
 
     init() {
-        let d = UserDefaults.standard
+        let d = Self.store
         syncEnabled = d.object(forKey: "syncEnabled") as? Bool ?? false
         maxBrightness = d.object(forKey: "maxBrightness") as? Double ?? 80
         pauseBehavior = PauseBehavior(rawValue: d.string(forKey: "pauseBehavior") ?? "") ?? .keepLast
@@ -196,6 +205,7 @@ final class AppState: ObservableObject {
         spreadColors = d.bool(forKey: "spreadColors")
         tapoEmail = d.string(forKey: "tapoEmail") ?? ""
         launchAtLogin = SMAppService.mainApp.status == .enabled
+        coloredBackground = d.object(forKey: "coloredBackground") as? Bool ?? true
         spotify = SpotifyClient(clientID: d.string(forKey: "clientID") ?? "")
 
         Task { isLoggedIn = await spotify.isLoggedIn }
@@ -321,7 +331,7 @@ final class AppState: ObservableObject {
         }
         bulbStates = states
         guard !configs.isEmpty else {
-            bulbStatus = bulbs.isEmpty ? .warning("Aggiungi una lampadina nelle impostazioni") : summary()
+            bulbStatus = bulbs.isEmpty ? .warning("Aggiungi una lampadina") : summary()
             if bulbs.contains(where: \.enabled) == false { await bridge.stop() }
             return
         }
@@ -797,3 +807,22 @@ extension LightColor {
         }
     }
 }
+
+#if DEBUG
+extension AppState {
+    static let snapshotSuite = "app.tapotune.snapshot"
+
+    /// Fake content for `--snapshot`.
+    func loadDemo(artwork: NSImage?, palette: [LightColor], bulb: ConnectionStatus) {
+        track = artwork == nil ? nil : SpotifyTrack(id: "demo", title: "Titolo del brano", artist: "Artista", imageURL: nil)
+        self.artwork = artwork
+        self.palette = palette
+        color = palette.first
+        isLoggedIn = true
+        helperInstalled = true
+        spotifyStatus = .ok("In riproduzione")
+        bulbStatus = bulb
+        bulbStates = Dictionary(uniqueKeysWithValues: bulbs.map { ($0.id, $0.enabled ? bulb : .off) })
+    }
+}
+#endif

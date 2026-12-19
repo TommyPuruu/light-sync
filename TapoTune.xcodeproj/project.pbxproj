@@ -11,14 +11,16 @@
 		1ABB561CBD07B7EEF44B7BC1 /* SpotifyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */; };
 		1DB07D78CD26B59672917AAB /* CalibrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989E3F284DE79702698A7749 /* CalibrationView.swift */; };
 		1DD0C6DDCAB2D86D16464BF1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8AF5BAAF1345AE16E0BCB533 /* Assets.xcassets */; };
-		37FE2BF750AA8FF70F61E284 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430C33A4ADE92D596EAF319C /* SettingsView.swift */; };
+		35056C618618394294A83A49 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AEBD25BCE99095918B1836 /* Controls.swift */; };
 		55E4E58E10D5353023A7D0BD /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E69CB50FC999DED01E43F63 /* Keychain.swift */; };
 		5D22FBEC65B9390A70998ED8 /* TapoBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */; };
 		8553A247FC1B6F9CE1AC5C36 /* ColorExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88D8884998661F8C00EB8AFF /* ColorExtractor.swift */; };
 		A86369D59A40243D05932999 /* SpotifyAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00795F94A133E1257CDE073 /* SpotifyAuth.swift */; };
 		AD5CC311EBE9EF6887152EE4 /* BulbCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5800318FD75D706992FED1AF /* BulbCalibration.swift */; };
 		AEEC921318BC0B506E9CBD06 /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DC723DC936569FA6382BAC /* PopoverView.swift */; };
+		AF2B2DADD865E45CC12900D3 /* SettingsPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6816E783041CBC2782DA7A5B /* SettingsPages.swift */; };
 		B40E257C4DF4223D54A05BDB /* TapoTuneApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB577ACD18B18EF57B91F6C /* TapoTuneApp.swift */; };
+		BBDB1A9E0F9F45FB45100839 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37C0D245D779ADFCE43299D /* Theme.swift */; };
 		C92C900B5E14B6561F08BBDC /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = C520AA80DCEC08A96B4B4539 /* AppIcon.icon */; };
 		D6AB99042008ED77AE901744 /* tapo_helper.py in Resources */ = {isa = PBXBuildFile; fileRef = 75B1438FCDE028FAB2376F31 /* tapo_helper.py */; };
 		F83244A3BB11D73B5C6A4A42 /* HelperInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BF11D441992C0269081DFF /* HelperInstaller.swift */; };
@@ -30,22 +32,24 @@
 		23DC723DC936569FA6382BAC /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
 		29BF11D441992C0269081DFF /* HelperInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperInstaller.swift; sourceTree = "<group>"; };
 		3A7D89F856B0F04C4C97B5CD /* TapoTune.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TapoTune.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		430C33A4ADE92D596EAF319C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		47ED32338BA6EF348E2585C5 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		4E69CB50FC999DED01E43F63 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		4F39C971EAD7CB4CBC947122 /* TapoBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapoBridge.swift; sourceTree = "<group>"; };
 		5800318FD75D706992FED1AF /* BulbCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulbCalibration.swift; sourceTree = "<group>"; };
+		6816E783041CBC2782DA7A5B /* SettingsPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPages.swift; sourceTree = "<group>"; };
 		75B1438FCDE028FAB2376F31 /* tapo_helper.py */ = {isa = PBXFileReference; lastKnownFileType = text.script.python; path = tapo_helper.py; sourceTree = "<group>"; };
 		88D8884998661F8C00EB8AFF /* ColorExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorExtractor.swift; sourceTree = "<group>"; };
 		8AF5BAAF1345AE16E0BCB533 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8FE3BEFCBC8D6722CB611F63 /* SpotifyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyClient.swift; sourceTree = "<group>"; };
 		9432207DF9BC87ADA7098D30 /* Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Snapshot.swift; sourceTree = "<group>"; };
 		989E3F284DE79702698A7749 /* CalibrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationView.swift; sourceTree = "<group>"; };
+		99AEBD25BCE99095918B1836 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		B00795F94A133E1257CDE073 /* SpotifyAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyAuth.swift; sourceTree = "<group>"; };
 		C520AA80DCEC08A96B4B4539 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		CEB577ACD18B18EF57B91F6C /* TapoTuneApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapoTuneApp.swift; sourceTree = "<group>"; };
 		D01207812B8A2F55C6A4E24F /* requirements.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = requirements.txt; sourceTree = "<group>"; };
 		D3607C495E1C8B1D88F5008F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		D37C0D245D779ADFCE43299D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -53,9 +57,11 @@
 			isa = PBXGroup;
 			children = (
 				989E3F284DE79702698A7749 /* CalibrationView.swift */,
+				99AEBD25BCE99095918B1836 /* Controls.swift */,
 				23DC723DC936569FA6382BAC /* PopoverView.swift */,
-				430C33A4ADE92D596EAF319C /* SettingsView.swift */,
+				6816E783041CBC2782DA7A5B /* SettingsPages.swift */,
 				9432207DF9BC87ADA7098D30 /* Snapshot.swift */,
+				D37C0D245D779ADFCE43299D /* Theme.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -224,15 +230,17 @@
 				AD5CC311EBE9EF6887152EE4 /* BulbCalibration.swift in Sources */,
 				1DB07D78CD26B59672917AAB /* CalibrationView.swift in Sources */,
 				8553A247FC1B6F9CE1AC5C36 /* ColorExtractor.swift in Sources */,
+				35056C618618394294A83A49 /* Controls.swift in Sources */,
 				F83244A3BB11D73B5C6A4A42 /* HelperInstaller.swift in Sources */,
 				55E4E58E10D5353023A7D0BD /* Keychain.swift in Sources */,
 				AEEC921318BC0B506E9CBD06 /* PopoverView.swift in Sources */,
-				37FE2BF750AA8FF70F61E284 /* SettingsView.swift in Sources */,
+				AF2B2DADD865E45CC12900D3 /* SettingsPages.swift in Sources */,
 				FBE849F29813B28946252ED2 /* Snapshot.swift in Sources */,
 				A86369D59A40243D05932999 /* SpotifyAuth.swift in Sources */,
 				1ABB561CBD07B7EEF44B7BC1 /* SpotifyClient.swift in Sources */,
 				5D22FBEC65B9390A70998ED8 /* TapoBridge.swift in Sources */,
 				B40E257C4DF4223D54A05BDB /* TapoTuneApp.swift in Sources */,
+				BBDB1A9E0F9F45FB45100839 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

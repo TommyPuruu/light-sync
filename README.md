@@ -60,7 +60,7 @@ Con l'app Spotify desktop aperta sul Mac, Light Sync non aspetta il polling. Spo
 
 ## 3. Installare le dipendenze Python
 
-La strada più semplice: nel popover premi **Installa dipendenze Python**. L'app crea il venv in `~/Library/Application Support/TapoTune/venv`.
+La strada più semplice: in **⋯ → Account** premi **Installa** accanto a Python. L'app crea il venv in `~/Library/Application Support/TapoTune/venv`.
 
 In alternativa, da terminale:
 
@@ -136,6 +136,10 @@ Test dell'estrazione del colore su immagini qualsiasi:
 "build/Build/Products/Debug/Light Sync.app/Contents/MacOS/Light Sync" --extract copertina1.jpg copertina2.png
 ```
 
+### Anteprime della UI
+
+Nelle build Debug, `"Light Sync" --snapshot <cartella>` salva un PNG di ogni pagina e prova i controlli con clic veri. Usa dati finti e impostazioni temporanee: non tocca le tue, né il Portachiavi.
+
 ### Icona dell'app
 
 L'icona è un documento di Icon Composer, `Sources/AppIcon.icon`: una lampadina di vetro giallo davanti a un vinile di vetro iridescente, di cui rifrange i solchi. Stile Liquid Glass, con aspetto chiaro e scuro; le varianti trasparente e colorata le genera macOS. Xcode produce anche `AppIcon.icns` per macOS 13–15.
@@ -148,26 +152,32 @@ I livelli SVG (`bulb`, `base`, `label`, `grooves`, `disc`, `halo`, `backlight`) 
 
 ## Uso
 
-1. Apri ⚙︎ nel popover. Inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
-2. In **Account Tapo** inserisci email e password, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
-3. In **Lampadine** premi **Cerca in rete** e aggiungi quelle che vuoi con ⊕, oppure **Aggiungi** e scrivi l'IP. Vedi la sezione qui sotto.
-4. Attiva **Sincronizzazione**. Lo slider imposta la luminosità delle lampadine: il valore è lo stesso dell'app Tapo, quindi il 15% qui è il 15% lì.
-5. Con **Musica in pausa** scegli cosa fanno le lampadine quando la musica si ferma: lasciano l'ultimo colore, passano a luce bianca calda oppure si spengono. Con la transizione morbida attiva, lo spegnimento scende gradualmente fino all'1% (almeno 1,5 s) e alla ripresa la luce risale dall'1%: niente stacchi di colpo.
+Il menu si apre dall'icona nella barra dei menu. Le pagine hanno tutte la stessa dimensione e si torna indietro con la freccia o con Esc.
 
-Accanto alla copertina vedi il colore attuale: codice **HEX** (copiabile con il pulsante accanto), **RGB** e i valori inviati alla lampadina (tonalità calibrata, saturazione, luminosità).
+1. Apri **⋯ → Account → Spotify**, inserisci il Client ID e premi **Accedi a Spotify**: si apre il login nel browser.
+2. In **⋯ → Account → Tapo** inserisci email e password, poi premi **Salva e connetti**. La password viene salvata nel Portachiavi.
+3. In **⋯ → Lampadine** premi **Cerca** e aggiungi quelle che vuoi con ⊕, oppure **Aggiungi** e scrivi l'IP. Vedi la sezione qui sotto.
+4. Il pulsante grande con la lampadina accende e spegne la sincronizzazione. La barra imposta la luminosità: il valore è lo stesso dell'app Tapo, quindi il 15% qui è il 15% lì.
+5. In **⋯ → Generale** scegli cosa fanno le lampadine quando la musica si ferma: lasciano l'ultimo colore, passano a luce bianca calda oppure si spengono. Con la transizione morbida attiva, lo spegnimento scende gradualmente fino all'1% (almeno 1,5 s) e alla ripresa la luce risale dall'1%: niente stacchi di colpo.
+
+Sotto il titolo c'è il colore attuale in **HEX**: un clic lo copia. Passandoci sopra il mouse compaiono **RGB** e i valori inviati alla lampadina (tonalità calibrata, saturazione, luminosità).
+
+**Sfondo colorato.** Lo sfondo del menu riprende i colori della copertina, scuriti quanto basta perché il testo bianco resti leggibile. Da **⋯ → Generale → Sfondo colorato** puoi spegnerlo: il menu usa allora l'aspetto standard di macOS, chiaro o scuro.
+
+Se qualcosa non va, nella schermata principale compare un avviso: un clic apre la pagina per risolvere. **⌘R** controlla subito Spotify e rimanda il colore alle lampadine.
 
 ## Più lampadine
 
-- **Quante e quali.** Ogni lampadina della lista ha una spunta: si usano solo quelle spuntate. Togliere la spunta la esclude subito, senza cancellarla.
+- **Quante e quali.** Nella lista, un clic sull'icona di una lampadina la usa o la esclude subito, senza cancellarla.
 - **Cerca in rete.** Elenca le lampadine Tapo della rete locale in circa 4 s, senza inviare credenziali. Per le L530 con firmware TPAP dice anche se sono del tuo account, confrontando in locale l'md5 dell'email con quello che la lampadina annuncia.
-- **Account diversi.** Una lampadina registrata su un altro account Tapo (per esempio di un familiare) può avere la sua email e password: apri la riga con ⌄ e attiva **Usa un altro account Tapo**. Quella password ha una voce separata nel Portachiavi.
+- **Account diversi.** Una lampadina registrata su un altro account Tapo (per esempio di un familiare) può avere la sua email e password: apri la lampadina e attiva **Altro account Tapo**. Quella password ha una voce separata nel Portachiavi.
 - **Se non si connette.** Dopo il cambio di nome macOS considera Light Sync un'app nuova e chiede di nuovo il permesso **Rete locale**: finché non lo concedi la lampadina risulta "No route to host". Controlla in Impostazioni di Sistema → Privacy e sicurezza → Rete locale. Le lampadine che non rispondono vengono riprovate da sole ogni 30 s. I messaggi dell'helper (mai le password) sono in `~/Library/Logs/Light Sync/helper.log`.
-- **Tutte insieme.** I comandi partono verso tutte le lampadine in parallelo, con le stesse transizioni ed effetti. Una lampadina spenta o irraggiungibile viene saltata per 30 s e poi riprovata, quindi non rallenta le altre. Il popover mostra "2/3 connesse"; la lista mostra lo stato di ognuna.
-- **Colori diversi per ogni lampadina** (in Effetti, con almeno due lampadine): ognuna prende un colore diverso della copertina. Con il **Ciclo colori** partono sfasate.
+- **Tutte insieme.** I comandi partono verso tutte le lampadine in parallelo, con le stesse transizioni ed effetti. Una lampadina spenta o irraggiungibile viene saltata per 30 s e poi riprovata, quindi non rallenta le altre. Se qualcuna non risponde, la schermata principale mostra "2/3 connesse"; la lista mostra lo stato di ognuna.
+- **Colori diversi** (nella pagina Lampadine, con almeno due lampadine): ognuna prende un colore diverso della copertina. Con il **Ciclo colori** partono sfasate.
 
 ## Effetti (tutti disattivabili)
 
-Si trovano in ⚙︎ → **Effetti**. Il selettore dell'effetto c'è anche nel popover principale.
+Effetti e lampo si aprono dalla bacchetta nella schermata principale, durata e morbidezza da **⋯ → Transizione**. La fascia colorata mostra i passaggi intermedi reali.
 
 | Opzione | Cosa fa | Predefinito |
 |---|---|---|
@@ -191,7 +201,7 @@ I LED della L530 non seguono la ruota dei colori dello schermo: il rosso è più
 
 A luminosità molto bassa i LED sfasano in un altro modo: l'arancione diventa rosso intenso e il viola diventa blu. Per questo c'è una seconda serie di correzioni, misurata al 5%. Sotto il 25% Light Sync la miscela gradualmente con quella normale: al 15% pesano metà ciascuna, dal 25% in su vale solo quella normale.
 
-Per regolarli: ⚙︎ → **Calibra colori…**. In alto scegli **Normale** oppure **Bassa (5%)**: la lampadina mostra il colore a quella luminosità. (la sincronizzazione deve essere attiva). Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al quadrato a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina predefiniti** riporta i valori iniziali.
+Per regolarli: **⋯ → Calibrazione** (la sincronizzazione deve essere attiva). In alto scegli **Normale** oppure **Bassa ≤ 5%**: la lampadina mostra il colore a quella luminosità. Tocca un colore e la lampadina lo mostra subito. Sposta il cursore finché la luce somiglia al cerchio a schermo; le etichette indicano verso quale colore vicino si sposta la tonalità. **Ripristina** riporta i valori iniziali.
 
 Con `"Light Sync" --extract copertina.jpg` vedi anche la tonalità che verrebbe inviata alla lampadina e la palette usata dal ciclo colori.
 

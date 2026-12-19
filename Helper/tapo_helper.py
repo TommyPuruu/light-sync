@@ -171,8 +171,8 @@ class Bulb:
 
         async def op(d):
             light = d.modules[Module.Light]
-            rng = light.valid_temperature_range
-            t = int(clamp(temp, rng.min, rng.max))
+            rng = light.get_feature("color_temp")
+            t = int(clamp(temp, rng.minimum_value, rng.maximum_value))
             await light.set_color_temp(t, brightness=v)
 
         await self._run(op)
